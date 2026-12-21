@@ -11,11 +11,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="border-b">
         <nav className="mx-auto max-w-5xl flex items-center justify-between h-14 px-5 text-sm">
           <div className="flex items-center gap-6">
-            <Link href="/projetos" className="font-bold text-base">
+            <Link href="/organizacoes" className="font-bold text-base">
               CDE
             </Link>
-            <Link href="/projetos" className="text-muted-foreground hover:text-foreground">
-              Projetos
+            <Link href="/organizacoes" className="text-muted-foreground hover:text-foreground">
+              Organizações
             </Link>
           </div>
           <div className="flex items-center gap-3">

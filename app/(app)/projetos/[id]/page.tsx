@@ -1,17 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { obterProjeto } from "@/aplicacao/projeto/casos-de-uso";
+import { ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
+import { nomeDeExibicao } from "@/dominio/compartilhado/usuario";
+import { ehAdministrador } from "@/dominio/permissao/papel";
+import { deps } from "@/infra/container";
 import { FormAcao } from "@/components/form-acao";
+import { SelectNativo } from "@/components/select-nativo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { adicionarMembro, removerMembro } from "../actions";
+import { definirMembroAction, editarProjetoAction, removerMembroAction } from "../actions";
 
 // [id] na pasta = rota dinâmica: /projetos/qualquer-coisa.
 // O valor chega em "params", que é uma Promise nesta versão do Next.
-export default function ProjetoPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }> };
+
+export default function ProjetoPage({ params }: Props) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
       <Projeto params={params} />
@@ -19,62 +26,92 @@ export default function ProjetoPage({ params }: { params: Promise<{ id: string }
   );
 }
 
-async function Projeto({ params }: { params: Promise<{ id: string }> }) {
+async function carregar(id: string) {
+  try {
+    return await obterProjeto(await deps(), id);
+  } catch (erro) {
+    if (erro instanceof ErroNaoEncontrado) notFound();
+    throw erro;
+  }
+}
+
+async function Projeto({ params }: Props) {
   const { id } = await params;
-  const supabase = await createClient();
+  const {
+    projeto,
+    membros,
+    usuarioId,
+    meuPapel,
+    possoConfigurar,
+    possoGerenciarMembros,
+    papeisDisponiveis,
+  } = await carregar(id);
 
-  // Três consultas em paralelo
-  const [{ data: projeto }, { data: membros }, { data: auth }] = await Promise.all([
-    supabase.from("projects").select("id, code, name, description").eq("id", id).maybeSingle(),
-    supabase
-      .from("project_members")
-      .select("user_id, role, profile:profiles(email, full_name)")
-      .eq("project_id", id)
-      .order("added_at"),
-    supabase.auth.getClaims(),
-  ]);
-
-  // Se o RLS esconder o projeto (não sou membro), ele simplesmente não vem
-  if (!projeto) notFound();
-
-  const meuId = auth?.claims.sub;
-  const souAdmin = membros?.some((m) => m.user_id === meuId && m.role === "admin");
+  const papelPadrao = papeisDisponiveis.find((p) => p.chaveSistema === "leitor");
 
   return (
     <div className="flex flex-col gap-10">
       <div>
-        <Link href="/projetos" className="text-sm text-muted-foreground hover:underline">
-          ← Projetos
+        <Link
+          href={`/organizacoes/${projeto.organizacaoId}`}
+          className="text-sm text-muted-foreground hover:underline"
+        >
+          ← Organização
         </Link>
-        <p className="font-mono text-sm text-muted-foreground mt-3">{projeto.code}</p>
-        <h1 className="text-2xl font-bold">{projeto.name}</h1>
-        {projeto.description && <p className="text-muted-foreground">{projeto.description}</p>}
+        <p className="font-mono text-sm text-muted-foreground mt-3">{projeto.codigo}</p>
+        <h1 className="text-2xl font-bold">{projeto.nome}</h1>
+        {projeto.descricao && <p className="text-muted-foreground">{projeto.descricao}</p>}
+        <p className="text-sm text-muted-foreground mt-2">
+          Seu papel neste projeto: <Badge variant="outline">{meuPapel.nome}</Badge>
+        </p>
       </div>
+
+      {possoConfigurar && (
+        <section className="flex flex-col gap-3 border rounded-lg p-5">
+          <h2 className="font-semibold">Dados do projeto</h2>
+          <FormAcao
+            action={editarProjetoAction.bind(null, projeto.id)}
+            className="flex flex-wrap items-end gap-3"
+          >
+            <div className="grid gap-1.5 flex-1 min-w-48">
+              <Label htmlFor="edit-nome">Nome</Label>
+              <Input id="edit-nome" name="nome" defaultValue={projeto.nome} required />
+            </div>
+            <div className="grid gap-1.5 basis-full">
+              <Label htmlFor="edit-descricao">Descrição</Label>
+              <Input id="edit-descricao" name="descricao" defaultValue={projeto.descricao ?? ""} />
+            </div>
+            <Button type="submit">Salvar alterações</Button>
+          </FormAcao>
+        </section>
+      )}
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Membros</h2>
 
         <ul className="divide-y border rounded-lg">
-          {membros?.map((m) => (
-            <li key={m.user_id} className="flex items-center justify-between gap-3 p-3">
+          {membros.map((membro) => (
+            <li key={membro.usuarioId} className="flex items-center justify-between gap-3 p-3">
               <div>
                 <p className="text-sm font-medium">
-                  {m.profile?.full_name || m.profile?.email}
-                  {m.user_id === meuId && <span className="text-muted-foreground"> (você)</span>}
+                  {nomeDeExibicao(membro)}
+                  {membro.usuarioId === usuarioId && (
+                    <span className="text-muted-foreground"> (você)</span>
+                  )}
                 </p>
-                {m.profile?.full_name && (
-                  <p className="text-xs text-muted-foreground">{m.profile.email}</p>
-                )}
+                {membro.nome && <p className="text-xs text-muted-foreground">{membro.email}</p>}
               </div>
               <div className="flex items-center gap-3">
-                <Badge variant={m.role === "admin" ? "default" : "outline"}>{m.role}</Badge>
-                {souAdmin && (
+                <Badge variant={ehAdministrador(membro.papel) ? "default" : "outline"}>
+                  {membro.papel.nome}
+                </Badge>
+                {(possoGerenciarMembros || membro.usuarioId === usuarioId) && (
                   <FormAcao
-                    action={removerMembro.bind(null, projeto.id, m.user_id)}
+                    action={removerMembroAction.bind(null, projeto.id, membro.usuarioId)}
                     className="flex flex-col items-end"
                   >
                     <Button type="submit" variant="ghost" size="sm">
-                      Remover
+                      {membro.usuarioId === usuarioId ? "Sair" : "Remover"}
                     </Button>
                   </FormAcao>
                 )}
@@ -83,11 +120,21 @@ async function Projeto({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ul>
 
-        {souAdmin && (
+        {possoGerenciarMembros && (
           <div className="border rounded-lg p-5 flex flex-col gap-3">
             <h3 className="font-medium text-sm">Adicionar ou alterar papel de membro</h3>
+            <p className="text-xs text-muted-foreground">
+              Quem não é da organização entra como convidado. Os papéis são definidos em{" "}
+              <Link
+                href={`/organizacoes/${projeto.organizacaoId}/papeis`}
+                className="underline underline-offset-2"
+              >
+                Papéis e permissões
+              </Link>
+              .
+            </p>
             <FormAcao
-              action={adicionarMembro.bind(null, projeto.id)}
+              action={definirMembroAction.bind(null, projeto.id)}
               className="flex flex-wrap items-end gap-3"
             >
               <div className="grid gap-1.5 flex-1 min-w-56">
@@ -95,17 +142,14 @@ async function Projeto({ params }: { params: Promise<{ id: string }> }) {
                 <Input id="email" name="email" type="email" required />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="role">Papel</Label>
-                <select
-                  id="role"
-                  name="role"
-                  defaultValue="leitor"
-                  className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-                >
-                  <option value="leitor">leitor</option>
-                  <option value="editor">editor</option>
-                  <option value="admin">admin</option>
-                </select>
+                <Label htmlFor="papelId">Papel</Label>
+                <SelectNativo id="papelId" name="papelId" defaultValue={papelPadrao?.id}>
+                  {papeisDisponiveis.map((papel) => (
+                    <option key={papel.id} value={papel.id}>
+                      {papel.nome}
+                    </option>
+                  ))}
+                </SelectNativo>
               </div>
               <Button type="submit">Salvar</Button>
             </FormAcao>

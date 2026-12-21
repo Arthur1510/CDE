@@ -1,0 +1,150 @@
+// Tipos do banco. Este é o formato gerado pelo comando:
+//   npx supabase gen types typescript --project-id <ref> > infra/supabase/database.types.ts
+// Por enquanto é escrito à mão; quando configurarmos a CLI, passa a ser gerado.
+// Só a infraestrutura importa este arquivo: o domínio tem os próprios tipos.
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+type Fk<Nome extends string, Coluna extends string, Tabela extends string> = {
+  foreignKeyName: Nome;
+  columns: [Coluna];
+  isOneToOne: false;
+  referencedRelation: Tabela;
+  referencedColumns: ["id"] | ["key"];
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: { id: string; email: string; full_name: string | null; created_at: string };
+        Insert: { id: string; email: string; full_name?: string | null; created_at?: string };
+        Update: { full_name?: string | null };
+        Relationships: [];
+      };
+      organizations: {
+        Row: { id: string; name: string; created_by: string; created_at: string };
+        Insert: { id?: string; name: string; created_by?: string; created_at?: string };
+        Update: { name?: string };
+        Relationships: [Fk<"organizations_created_by_fkey", "created_by", "profiles">];
+      };
+      organization_members: {
+        Row: {
+          organization_id: string;
+          user_id: string;
+          role: Database["public"]["Enums"]["org_role"];
+          added_at: string;
+        };
+        Insert: {
+          organization_id: string;
+          user_id: string;
+          role?: Database["public"]["Enums"]["org_role"];
+          added_at?: string;
+        };
+        Update: { role?: Database["public"]["Enums"]["org_role"] };
+        Relationships: [
+          Fk<"organization_members_organization_id_fkey", "organization_id", "organizations">,
+          Fk<"organization_members_user_id_fkey", "user_id", "profiles">,
+        ];
+      };
+      permissions: {
+        Row: { key: string; grupo: string; description: string; sort_order: number };
+        Insert: { key: string; grupo: string; description: string; sort_order: number };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      roles: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          description: string | null;
+          system_key: "administrador" | "editor" | "leitor" | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          description?: string | null;
+          created_at?: string;
+        };
+        Update: { name?: string; description?: string | null };
+        Relationships: [Fk<"roles_organization_id_fkey", "organization_id", "organizations">];
+      };
+      role_permissions: {
+        Row: { role_id: string; permission: string };
+        Insert: { role_id: string; permission: string };
+        Update: Record<string, never>;
+        Relationships: [
+          Fk<"role_permissions_role_id_fkey", "role_id", "roles">,
+          Fk<"role_permissions_permission_fkey", "permission", "permissions">,
+        ];
+      };
+      projects: {
+        Row: {
+          id: string;
+          organization_id: string;
+          code: string;
+          name: string;
+          description: string | null;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          code: string;
+          name: string;
+          description?: string | null;
+          created_by?: string;
+          created_at?: string;
+        };
+        Update: { code?: string; name?: string; description?: string | null };
+        Relationships: [
+          Fk<"projects_organization_id_fkey", "organization_id", "organizations">,
+          Fk<"projects_created_by_fkey", "created_by", "profiles">,
+        ];
+      };
+      project_members: {
+        Row: { project_id: string; user_id: string; role_id: string; added_at: string };
+        Insert: { project_id: string; user_id: string; role_id: string; added_at?: string };
+        Update: { role_id?: string };
+        Relationships: [
+          Fk<"project_members_project_id_fkey", "project_id", "projects">,
+          Fk<"project_members_user_id_fkey", "user_id", "profiles">,
+          Fk<"project_members_role_id_fkey", "role_id", "roles">,
+        ];
+      };
+    };
+    Views: Record<never, never>;
+    Functions: {
+      add_member_by_email: {
+        Args: { p_project: string; p_email: string; p_role: string };
+        Returns: undefined;
+      };
+      add_org_member_by_email: {
+        Args: { p_org: string; p_email: string; p_role: Database["public"]["Enums"]["org_role"] };
+        Returns: undefined;
+      };
+      save_role: {
+        Args: {
+          p_org: string;
+          p_role: string | null;
+          p_name: string;
+          p_description: string;
+          p_permissions: string[];
+        };
+        Returns: string;
+      };
+      has_permission: { Args: { p_project: string; p_permission: string }; Returns: boolean };
+      is_project_member: { Args: { p_project: string }; Returns: boolean };
+      is_org_member: { Args: { p_org: string }; Returns: boolean };
+      is_org_admin: { Args: { p_org: string }; Returns: boolean };
+    };
+    Enums: {
+      org_role: "admin" | "membro" | "convidado";
+    };
+    CompositeTypes: Record<never, never>;
+  };
+};
