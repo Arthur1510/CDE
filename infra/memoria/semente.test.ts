@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { criarEquipe } from "@/aplicacao/equipe/casos-de-uso";
 import { listarMinhasOrganizacoes, obterOrganizacao } from "@/aplicacao/organizacao/casos-de-uso";
+import { navegarDocumentos } from "@/aplicacao/documento/casos-de-uso";
+import { obterMarca } from "@/aplicacao/organizacao/marca";
 import { obterProjeto } from "@/aplicacao/projeto/casos-de-uso";
 import { ErroPermissao } from "@/dominio/compartilhado/erros";
 import { criarBancoComSemente } from "./semente";
@@ -33,5 +35,28 @@ describe("semente do modo mock", () => {
     await expect(
       criarEquipe(como("u-elisa"), aurora.id, { codigo: "HID", nome: "Hidráulica" }),
     ).rejects.toThrow(ErroPermissao);
+
+    // Documentos: cada um vê o que a ISO 19650 permite
+    const nomesVistos = async (usuario: string) => {
+      const raiz = await navegarDocumentos(como(usuario), aurora.id, null);
+      const todos = [];
+      for (const pasta of raiz.pastas) {
+        todos.push(...(await navegarDocumentos(como(usuario), aurora.id, pasta.id)).documentos.map((d) => `${d.nome}:${d.estado}`));
+      }
+      return todos.sort();
+    };
+    expect(await nomesVistos("u-carla")).toEqual([
+      "AUR-ARQ-PB-001 Planta baixa:publicado",
+      "AUR-EST-M3-001 Modelo estrutural:compartilhado",
+      "Estudo preliminar - layout:wip",
+    ]);
+    expect(await nomesVistos("u-elisa")).toEqual([
+      "AUR-ARQ-PB-001 Planta baixa:publicado",
+      "AUR-EST-M3-001 Modelo estrutural:compartilhado",
+    ]);
+    expect((await obterMarca(como("u-carla"), construtora.id)).marca).toMatchObject({
+      nome: "Construtora Exemplo",
+      corPrimaria: "#0e7c66",
+    });
   });
 });

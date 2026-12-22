@@ -38,6 +38,23 @@ await db.exec(`
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant all on functions to anon, authenticated;
   alter default privileges in schema public grant all on sequences to anon, authenticated;
+
+  -- Storage: só o que as políticas da 0004 usam
+  create schema storage;
+  create table storage.buckets (id text primary key, name text not null, public boolean not null default false);
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text not null,
+    owner_id text default auth.uid()::text,
+    unique (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, delete on storage.objects to authenticated;
+  grant execute on function storage.foldername(text) to authenticated;
 `);
 
 // --- Aula 1 ----------------------------------------------------------
@@ -162,6 +179,80 @@ ok((await db.query(`select 1 from team_members where user_id = '${BETO}'`)).rows
 
 await como(ANA, `delete from projects where id = '${p3}'`);
 ok((await db.query(`select 1 from project_teams where id = '${arq}'`)).rows.length === 0, "excluir o projeto apaga as equipes e seus membros");
+
+// --- Aula 4: pastas, documentos, revisões, storage e marca ----------------
+await db.exec(readFileSync(path.join(migDir, "0004_documentos_e_marca.sql"), "utf8"));
+console.log("\n— migration 0004 aplicada sem erros\n");
+
+// Projeto DOC: Beto é Editor e está na ARQ; Davi (convidado) é Leitor
+const editorRole = (await db.query(`select id from roles where organization_id = '${orgAna}' and system_key = 'editor'`)).rows[0].id;
+const p5 = (await como(ANA, `insert into projects (organization_id, code, name) values ('${orgAna}', 'DOC', 'Documentos') returning id`)).rows[0].id;
+await como(ANA, `select add_member_by_email('${p5}', 'beto@x.com', '${editorRole}')`);
+await como(ANA, `select add_member_by_email('${p5}', 'davi@x.com', '${leitorRole}')`);
+const arq5 = (await como(ANA, `insert into project_teams (project_id, code, name) values ('${p5}', 'ARQ', 'Arquitetura') returning id`)).rows[0].id;
+await como(ANA, `insert into team_members (team_id, project_id, user_id) values ('${arq5}', '${p5}', '${BETO}')`);
+
+// Pastas
+const plantas = (await como(BETO, `insert into folders (project_id, name) values ('${p5}', 'Plantas') returning id`)).rows[0].id;
+ok(!!plantas, "Editor (documento.enviar) cria pasta");
+await falhaComo(BETO, `insert into folders (project_id, name) values ('${p5}', 'PLANTAS')`, "duplicate key");
+await falhaComo(BETO, `insert into folders (project_id, name) values ('${p5}', 'a/b')`, "folders_name_check");
+await falhaComo(DAVI, `insert into folders (project_id, name) values ('${p5}', 'Do Leitor')`, "row-level security");
+ok((await como(DAVI, `select * from folders where project_id = '${p5}'`)).rows.length === 1, "Leitor vê as pastas");
+const subPlantas = (await como(BETO, `insert into folders (project_id, parent_id, name) values ('${p5}', '${plantas}', 'Plantas') returning id`)).rows[0].id;
+ok(!!subPlantas, "o mesmo nome pode existir em outra pasta-mãe");
+
+// Documento + revisão 1 (função atômica)
+const doc = (await como(BETO, `select create_document('${p5}', '${plantas}', '${arq5}', 'planta', 'planta.pdf', 'application/pdf', 100, '${p5}/a.pdf') as id`)).rows[0].id;
+const rev1 = (await db.query(`select number, uploaded_by from document_revisions where document_id = '${doc}'`)).rows[0];
+ok(rev1.number === 1 && rev1.uploaded_by === BETO, "revisão 1, com autor vindo da sessão");
+await falhaComo(ANA, `select create_document('${p5}', null, '${arq5}', 'da-ana', 'x.pdf', 'application/pdf', 1, '${p5}/b.pdf')`, "row-level security");
+await falhaComo(BETO, `select create_document('${p5}', '${plantas}', '${arq5}', 'PLANTA', 'p.pdf', 'application/pdf', 1, '${p5}/c.pdf')`, "duplicate key");
+
+// Visibilidade e storage
+await como(BETO, `insert into storage.objects (bucket_id, name) values ('documentos', '${p5}/a.pdf')`);
+await falhaComo(DAVI, `insert into storage.objects (bucket_id, name) values ('documentos', '${p5}/z.pdf')`, "row-level security");
+ok((await como(DAVI, `select * from documents`)).rows.length === 0, "Leitor não vê o documento Em progresso");
+ok((await como(DAVI, `select * from document_revisions`)).rows.length === 0, "…nem as revisões dele");
+ok((await como(DAVI, `select * from storage.objects where bucket_id = 'documentos'`)).rows.length === 0, "…nem o arquivo no storage");
+ok((await como(ANA, `select * from documents`)).rows.length === 1, "Administrador vê o WIP de todas as equipes");
+
+// Estados
+await falhaComo(DAVI, `select advance_document_state('${doc}', 'compartilhado')`, "não encontrado");
+await falhaComo(ANA, `select advance_document_state('${doc}', 'compartilhado')`, "equipe originadora");
+await falhaComo(BETO, `select advance_document_state('${doc}', 'publicado')`, "Transição de estado inválida");
+await como(BETO, `select advance_document_state('${doc}', 'compartilhado')`);
+ok((await como(DAVI, `select * from documents`)).rows.length === 1, "compartilhado: o Leitor passa a ver o documento");
+ok((await como(DAVI, `select * from storage.objects where bucket_id = 'documentos'`)).rows.length === 1, "…e o arquivo");
+await falhaComo(BETO, `select advance_document_state('${doc}', 'publicado')`, "publicar");
+await como(ANA, `select advance_document_state('${doc}', 'publicado')`);
+ok((await db.query(`select state from documents where id = '${doc}'`)).rows[0].state === "publicado", "Administrador publica");
+ok((await como(BETO, `update documents set state = 'wip' where id = '${doc}'`)).affectedRows === 0, "estado não muda por update direto");
+
+// Revisão nova
+await como(BETO, `insert into document_revisions (document_id, number, file_name, mime_type, size_bytes, storage_path, uploaded_by) values ('${doc}', 99, 'planta.pdf', 'application/pdf', 120, '${p5}/d.pdf', '${ANA}')`);
+const rev2 = (await db.query(`select number, uploaded_by from document_revisions where document_id = '${doc}' order by number desc limit 1`)).rows[0];
+ok(rev2.number === 2 && rev2.uploaded_by === BETO, "revisão 2: número e autor definidos pelo banco");
+ok((await db.query(`select state from documents where id = '${doc}'`)).rows[0].state === "wip", "revisão nova volta o documento para Em progresso");
+await falhaComo(DAVI, `insert into document_revisions (document_id, number, file_name, mime_type, size_bytes, storage_path, uploaded_by) values ('${doc}', 0, 'x.pdf', 'application/pdf', 1, '${p5}/e.pdf', '${DAVI}')`, "row-level security");
+
+// Restrições de exclusão
+await falhaComo(BETO, `delete from folders where id = '${plantas}'`, "foreign key");
+await falhaComo(ANA, `delete from project_teams where id = '${arq5}'`, "foreign key");
+ok((await como(BETO, `delete from folders where id = '${subPlantas}'`)).affectedRows === 1, "pasta vazia é excluída");
+
+// Marca
+ok((await como(ANA, `update organizations set brand_name = 'Construtora', brand_color = '#0b5fff' where id = '${orgAna}'`)).affectedRows === 1, "admin altera a marca");
+ok((await como(BETO, `update organizations set brand_name = 'Hack' where id = '${orgAna}'`)).affectedRows === 0, "membro não altera a marca: 0 linhas");
+await falhaComo(ANA, `update organizations set brand_color = 'azul' where id = '${orgAna}'`, "organizations_brand_color_check");
+await falhaComo(ANA, `update organizations set brand_logo_path = '${orgAna}/logo.png' where id = '${orgAna}'`, "organizations_brand_logo_check");
+await como(ANA, `insert into storage.objects (bucket_id, name) values ('marcas', '${orgAna}/logo-1.png')`);
+await falhaComo(BETO, `insert into storage.objects (bucket_id, name) values ('marcas', '${orgAna}/logo-2.png')`, "row-level security");
+ok((await como(DAVI, `select * from storage.objects where bucket_id = 'marcas'`)).rows.length === 1, "convidado vê o logo da organização");
+
+// Excluir o projeto leva tudo junto (as FKs sem cascata não travam)
+await como(ANA, `delete from projects where id = '${p5}'`);
+ok((await db.query(`select 1 from documents where project_id = '${p5}'`)).rows.length === 0, "excluir o projeto apaga pastas, documentos e revisões");
 
 console.log(`\n${falhas === 0 ? "TUDO OK" : `${falhas} FALHA(S)`}`);
 process.exit(falhas ? 1 : 0);

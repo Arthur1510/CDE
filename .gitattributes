@@ -1,0 +1,2 @@
+# Amostras do modo mock: bytes exatos (o PDF tem offsets fixos; sem conversão de fim de linha)
+infra/memoria/amostras/** -text

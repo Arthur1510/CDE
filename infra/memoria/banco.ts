@@ -9,12 +9,33 @@
 import type { Deps } from "@/aplicacao/dependencias";
 import { ErroConflito, ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
 import type { Pessoa } from "@/dominio/compartilhado/usuario";
+import type { Documento, Revisao } from "@/dominio/documento/documento";
+import type { Pasta } from "@/dominio/documento/pasta";
+import type { ArmazenamentoArquivos } from "@/dominio/documento/repositorio";
 import type { Equipe } from "@/dominio/equipe/equipe";
+import { MARCA_VAZIA, type Marca } from "@/dominio/organizacao/marca";
 import type { Organizacao, PapelOrganizacao } from "@/dominio/organizacao/organizacao";
 import type { Papel } from "@/dominio/permissao/papel";
 import type { Projeto } from "@/dominio/projeto/projeto";
 
 export type UsuarioEmMemoria = { id: string; email: string; nome: string | null };
+
+/** Armazenamento de arquivos num Map (caminho → bytes). */
+export function criarArmazenamentoEmMemoria(): ArmazenamentoArquivos & { caminhos: () => string[] } {
+  const arquivos = new Map<string, Uint8Array>();
+  return {
+    async salvar(caminho, conteudo) {
+      arquivos.set(caminho, conteudo);
+    },
+    async ler(caminho) {
+      return arquivos.get(caminho) ?? null;
+    },
+    async remover(caminho) {
+      arquivos.delete(caminho);
+    },
+    caminhos: () => [...arquivos.keys()],
+  };
+}
 
 export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
   const organizacoes: Organizacao[] = [];
@@ -24,6 +45,12 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
   const membrosProjeto: { projetoId: string; usuarioId: string; papelId: string }[] = [];
   const equipes: Omit<Equipe, "membros">[] = [];
   const membrosEquipe: { equipeId: string; projetoId: string; usuarioId: string }[] = [];
+  const marcas = new Map<string, Marca>();
+  const pastas: Pasta[] = [];
+  const documentos: Omit<Documento, "revisoes">[] = [];
+  const revisoes: (Omit<Revisao, "enviadoPor"> & { enviadoPorId: string })[] = [];
+  const arquivos = criarArmazenamentoEmMemoria();
+  const logos = criarArmazenamentoEmMemoria();
   let seq = 0;
   const novoId = (prefixo: string) => `${prefixo}${++seq}`;
 
@@ -50,6 +77,20 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
   const saiuDoProjeto = (projetoId: string, usuarioId: string) => {
     remover(membrosProjeto, (m) => m.projetoId === projetoId && m.usuarioId === usuarioId);
     remover(membrosEquipe, (m) => m.projetoId === projetoId && m.usuarioId === usuarioId);
+  };
+
+  const documentoCompleto = (d: Omit<Documento, "revisoes">): Documento => ({
+    ...d,
+    revisoes: revisoes
+      .filter((r) => r.documentoId === d.id)
+      .sort((a, b) => a.numero - b.numero)
+      .map(({ enviadoPorId, ...r }) => ({ ...r, enviadoPor: pessoa(enviadoPorId) })),
+  });
+  const novaRevisao = (documentoId: string, dados: Parameters<Deps["documentos"]["adicionarRevisao"]>[1]) => {
+    const numero = Math.max(0, ...revisoes.filter((r) => r.documentoId === documentoId).map((r) => r.numero)) + 1;
+    const revisao = { id: novoId("rev"), documentoId, numero, enviadoEm: new Date().toISOString(), ...dados };
+    revisoes.push(revisao);
+    return revisao;
   };
 
   /** As portas vistas por um usuário: usuarioAtual diz quem está logado em cada chamada. */
@@ -92,6 +133,12 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
         membrosOrg.splice(membrosOrg.findIndex((m) => m.organizacaoId === organizacaoId && m.usuarioId === usuarioId), 1);
         // trigger remove_from_org_projects:
         for (const p of projetos.filter((p) => p.organizacaoId === organizacaoId)) saiuDoProjeto(p.id, usuarioId);
+      },
+      async obterMarca(organizacaoId) {
+        return marcas.get(organizacaoId) ?? MARCA_VAZIA;
+      },
+      async salvarMarca(organizacaoId, marca) {
+        marcas.set(organizacaoId, marca);
       },
     },
 
@@ -189,6 +236,10 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
         equipes.find((e) => e.id === equipeId)!.nome = nome;
       },
       async excluir(equipeId) {
+        // FK sem cascata no banco: a equipe é a originadora dos documentos
+        if (documentos.some((d) => d.equipeId === equipeId)) {
+          throw new ErroConflito("Esta equipe já tem documentos e não pode ser excluída.");
+        }
         remover(equipes, (e) => e.id === equipeId);
         remover(membrosEquipe, (m) => m.equipeId === equipeId);
       },
@@ -199,7 +250,57 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
         remover(membrosEquipe, (m) => m.equipeId === equipeId && m.usuarioId === usuarioId);
       },
     },
+
+    pastas: {
+      async listar(projetoId) {
+        return pastas.filter((p) => p.projetoId === projetoId).map((p) => ({ ...p }));
+      },
+      async criar(projetoId, paiId, nome) {
+        if (pastas.some((p) => p.projetoId === projetoId && p.paiId === paiId && p.nome.toLowerCase() === nome.toLowerCase())) {
+          throw new ErroConflito(`Já existe uma pasta chamada "${nome}" aqui.`);
+        }
+        const pasta = { id: novoId("pasta"), projetoId, paiId, nome };
+        pastas.push(pasta);
+        return { ...pasta };
+      },
+      async renomear(pastaId, nome) {
+        pastas.find((p) => p.id === pastaId)!.nome = nome;
+      },
+      async excluir(pastaId) {
+        if (pastas.some((p) => p.paiId === pastaId) || documentos.some((d) => d.pastaId === pastaId)) {
+          throw new ErroConflito("Só é possível excluir pastas vazias.");
+        }
+        remover(pastas, (p) => p.id === pastaId);
+      },
+    },
+
+    documentos: {
+      async listar(projetoId) {
+        return documentos.filter((d) => d.projetoId === projetoId).map(documentoCompleto);
+      },
+      async buscarPorId(documentoId) {
+        const documento = documentos.find((d) => d.id === documentoId);
+        return documento ? documentoCompleto(documento) : null;
+      },
+      async criar(dados, revisao) {
+        const documento = { id: novoId("doc"), estado: "wip" as const, ...dados };
+        documentos.push(documento);
+        novaRevisao(documento.id, revisao);
+        return documentoCompleto(documento);
+      },
+      async adicionarRevisao(documentoId, dados) {
+        const { enviadoPorId, ...revisao } = novaRevisao(documentoId, dados);
+        documentos.find((d) => d.id === documentoId)!.estado = "wip";
+        return { ...revisao, enviadoPor: pessoa(enviadoPorId) };
+      },
+      async mudarEstado(documentoId, estado) {
+        documentos.find((d) => d.id === documentoId)!.estado = estado;
+      },
+    },
+
+    arquivos,
+    logos,
   });
 
-  return { depsPara, usuarios, projetos, papelSistema };
+  return { depsPara, usuarios, projetos, papelSistema, arquivos, logos };
 }

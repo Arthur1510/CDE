@@ -11,6 +11,8 @@ export function criarMundoFalso(usuarios: UsuarioEmMemoria[], usuarioLogadoId: s
     deps: banco.depsPara(() => logado),
     projetos: banco.projetos,
     papelSistema: banco.papelSistema,
+    arquivos: banco.arquivos,
+    logos: banco.logos,
     entrarComo: (id: string | null) => {
       logado = id;
     },

@@ -23,9 +23,24 @@ export type Database = {
         Relationships: [];
       };
       organizations: {
-        Row: { id: string; name: string; created_by: string; created_at: string };
+        Row: {
+          id: string;
+          name: string;
+          created_by: string;
+          created_at: string;
+          brand_name: string | null;
+          brand_color: string | null;
+          brand_logo_path: string | null;
+          brand_logo_type: string | null;
+        };
         Insert: { id?: string; name: string; created_by?: string; created_at?: string };
-        Update: { name?: string };
+        Update: {
+          name?: string;
+          brand_name?: string | null;
+          brand_color?: string | null;
+          brand_logo_path?: string | null;
+          brand_logo_type?: string | null;
+        };
         Relationships: [Fk<"organizations_created_by_fkey", "created_by", "profiles">];
       };
       organization_members: {
@@ -144,6 +159,53 @@ export type Database = {
           Fk<"team_members_user_id_fkey", "user_id", "profiles">,
         ];
       };
+      folders: {
+        Row: { id: string; project_id: string; parent_id: string | null; name: string; created_at: string };
+        Insert: { id?: string; project_id: string; parent_id?: string | null; name: string; created_at?: string };
+        Update: { name?: string };
+        Relationships: [Fk<"folders_project_id_fkey", "project_id", "projects">];
+      };
+      documents: {
+        Row: {
+          id: string;
+          project_id: string;
+          folder_id: string | null;
+          team_id: string;
+          name: string;
+          state: Database["public"]["Enums"]["document_state"];
+          created_at: string;
+        };
+        Insert: never; // só pela função create_document
+        Update: never; // só pela função advance_document_state
+        Relationships: [Fk<"documents_project_id_fkey", "project_id", "projects">];
+      };
+      document_revisions: {
+        Row: {
+          id: string;
+          document_id: string;
+          number: number;
+          file_name: string;
+          mime_type: string;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by: string;
+          uploaded_at: string;
+        };
+        Insert: {
+          document_id: string;
+          number?: number; // o banco define
+          file_name: string;
+          mime_type: string;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by?: string; // o banco define
+        };
+        Update: never;
+        Relationships: [
+          Fk<"document_revisions_document_id_fkey", "document_id", "documents">,
+          Fk<"document_revisions_uploaded_by_fkey", "uploaded_by", "profiles">,
+        ];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -170,9 +232,27 @@ export type Database = {
       is_team_member: { Args: { p_team: string }; Returns: boolean };
       is_org_member: { Args: { p_org: string }; Returns: boolean };
       is_org_admin: { Args: { p_org: string }; Returns: boolean };
+      create_document: {
+        Args: {
+          p_project: string;
+          p_folder: string | null;
+          p_team: string;
+          p_name: string;
+          p_file_name: string;
+          p_mime_type: string;
+          p_size: number;
+          p_storage_path: string;
+        };
+        Returns: string;
+      };
+      advance_document_state: {
+        Args: { p_document: string; p_state: Database["public"]["Enums"]["document_state"] };
+        Returns: undefined;
+      };
     };
     Enums: {
       org_role: "admin" | "membro" | "convidado";
+      document_state: "wip" | "compartilhado" | "publicado";
     };
     CompositeTypes: Record<never, never>;
   };

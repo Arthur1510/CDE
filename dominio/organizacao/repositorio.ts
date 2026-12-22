@@ -1,3 +1,4 @@
+import type { Marca } from "./marca";
 import type {
   MembroOrganizacao,
   Organizacao,
@@ -15,4 +16,6 @@ export interface OrganizacaoRepositorio {
   definirMembroPorEmail(organizacaoId: string, email: string, papel: PapelOrganizacao): Promise<void>;
   /** Quem sai da organização sai também de todos os projetos dela. */
   removerMembro(organizacaoId: string, usuarioId: string): Promise<void>;
+  obterMarca(organizacaoId: string): Promise<Marca>;
+  salvarMarca(organizacaoId: string, marca: Marca): Promise<void>;
 }
