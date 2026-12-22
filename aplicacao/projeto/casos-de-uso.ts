@@ -29,6 +29,7 @@ export async function obterProjeto(deps: Deps, projetoId: string) {
   return {
     projeto,
     membros,
+    equipes: await deps.equipes.listar(projetoId),
     usuarioId,
     meuPapel,
     possoConfigurar: temPermissao(meuPapel, "projeto.configurar"),

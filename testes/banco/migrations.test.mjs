@@ -127,5 +127,41 @@ ok((await como(DAVI, `select email from profiles order by email`)).rows.length >
 const anonPode = await db.query(`select has_function_privilege('anon', 'public.save_role(uuid,uuid,text,text,text[])', 'execute') as v`);
 ok(anonPode.rows[0].v === false, "anon não pode chamar save_role");
 
+// --- Aula 3: equipes --------------------------------------------------
+await db.exec(readFileSync(path.join(migDir, "0003_equipes.sql"), "utf8"));
+console.log("\n— migration 0003 aplicada sem erros\n");
+
+// p3 (WCC-47-ALT): Ana é Administradora; Beto entra como Leitor
+await como(ANA, `select add_member_by_email('${p3}', 'beto@x.com', '${leitorRole}')`);
+const arq = (await como(ANA, `insert into project_teams (project_id, code, name) values ('${p3}', 'ARQ', 'Arquitetura') returning id`)).rows[0].id;
+ok(!!arq, "Administrador cria a equipe ARQ");
+await falhaComo(BETO, `insert into project_teams (project_id, code, name) values ('${p3}', 'EST', 'Estrutura')`, "row-level security");
+await falhaComo(ANA, `insert into project_teams (project_id, code, name) values ('${p3}', 'arq-1', 'Ruim')`, "project_teams_code_check");
+await falhaComo(ANA, `insert into project_teams (project_id, code, name) values ('${p3}', 'ARQ', 'Repetida')`, "duplicate key");
+await falhaComo(ANA, `update project_teams set code = 'ARQ2' where id = '${arq}'`, "não pode ser alterado");
+const renomeou = await como(ANA, `update project_teams set name = 'Arquitetura e Interiores' where id = '${arq}'`);
+ok(renomeou.affectedRows === 1, "o nome da equipe pode mudar");
+
+await como(ANA, `insert into team_members (team_id, project_id, user_id) values ('${arq}', '${p3}', '${ANA}'), ('${arq}', '${p3}', '${BETO}')`);
+ok((await db.query(`select 1 from team_members where team_id = '${arq}'`)).rows.length === 2, "Ana e Beto entram na ARQ");
+await falhaComo(ANA, `insert into team_members (team_id, project_id, user_id) values ('${arq}', '${p3}', '${DAVI}')`, "foreign key");
+// Davi é membro do p1, mas a ARQ é do p3: a FK composta impede misturar projetos
+await falhaComo(ANA, `insert into team_members (team_id, project_id, user_id) values ('${arq}', '${p1}', '${DAVI}')`, "team_members_team_id_project_id_fkey");
+await falhaComo(BETO, `insert into team_members (team_id, project_id, user_id) values ('${arq}', '${p3}', '${ANA}')`, "row-level security");
+
+ok((await como(BETO, `select * from project_teams`)).rows.length === 1, "membro do projeto vê as equipes");
+ok((await como(DAVI, `select * from project_teams where project_id = '${p3}'`)).rows.length === 0, "quem não é do projeto não vê as equipes");
+ok((await como(BETO, `select is_team_member('${arq}') as v`)).rows[0].v === true, "is_team_member reconhece o Beto na ARQ");
+
+ok((await como(BETO, `delete from team_members where team_id = '${arq}' and user_id = '${ANA}'`)).affectedRows === 0, "Leitor não tira os outros da equipe: 0 linhas");
+ok((await como(BETO, `delete from team_members where team_id = '${arq}' and user_id = '${BETO}'`)).affectedRows === 1, "cada um pode sair da equipe sozinho");
+
+await como(ANA, `insert into team_members (team_id, project_id, user_id) values ('${arq}', '${p3}', '${BETO}')`);
+await como(ANA, `delete from project_members where project_id = '${p3}' and user_id = '${BETO}'`);
+ok((await db.query(`select 1 from team_members where user_id = '${BETO}'`)).rows.length === 0, "quem sai do projeto sai das equipes (cascata)");
+
+await como(ANA, `delete from projects where id = '${p3}'`);
+ok((await db.query(`select 1 from project_teams where id = '${arq}'`)).rows.length === 0, "excluir o projeto apaga as equipes e seus membros");
+
 console.log(`\n${falhas === 0 ? "TUDO OK" : `${falhas} FALHA(S)`}`);
 process.exit(falhas ? 1 : 0);

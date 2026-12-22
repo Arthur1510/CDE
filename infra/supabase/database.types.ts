@@ -116,6 +116,34 @@ export type Database = {
           Fk<"project_members_role_id_fkey", "role_id", "roles">,
         ];
       };
+      project_teams: {
+        Row: { id: string; project_id: string; code: string; name: string; created_at: string };
+        Insert: { id?: string; project_id: string; code: string; name: string; created_at?: string };
+        Update: { name?: string };
+        Relationships: [Fk<"project_teams_project_id_fkey", "project_id", "projects">];
+      };
+      team_members: {
+        Row: { team_id: string; project_id: string; user_id: string; added_at: string };
+        Insert: { team_id: string; project_id: string; user_id: string; added_at?: string };
+        Update: Record<string, never>;
+        Relationships: [
+          {
+            foreignKeyName: "team_members_team_id_project_id_fkey";
+            columns: ["team_id", "project_id"];
+            isOneToOne: false;
+            referencedRelation: "project_teams";
+            referencedColumns: ["id", "project_id"];
+          },
+          {
+            foreignKeyName: "team_members_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "project_members";
+            referencedColumns: ["project_id", "user_id"];
+          },
+          Fk<"team_members_user_id_fkey", "user_id", "profiles">,
+        ];
+      };
     };
     Views: Record<never, never>;
     Functions: {
@@ -139,6 +167,7 @@ export type Database = {
       };
       has_permission: { Args: { p_project: string; p_permission: string }; Returns: boolean };
       is_project_member: { Args: { p_project: string }; Returns: boolean };
+      is_team_member: { Args: { p_team: string }; Returns: boolean };
       is_org_member: { Args: { p_org: string }; Returns: boolean };
       is_org_admin: { Args: { p_org: string }; Returns: boolean };
     };

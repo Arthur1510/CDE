@@ -6,6 +6,13 @@
 // (Criar projeto fica em organizacoes/actions.ts: o projeto nasce dentro de uma organização.)
 
 import { revalidatePath } from "next/cache";
+import {
+  adicionarMembroEquipe,
+  criarEquipe,
+  excluirEquipe,
+  removerMembroEquipe,
+  renomearEquipe,
+} from "@/aplicacao/equipe/casos-de-uso";
 import { definirMembro, editarProjeto, removerMembro } from "@/aplicacao/projeto/casos-de-uso";
 import { deps } from "@/infra/container";
 import { campo, erroParaEstado, type EstadoForm } from "@/lib/form";
@@ -58,4 +65,66 @@ export async function removerMembroAction(
 
   revalidatePath(`/projetos/${projetoId}`);
   return { erro: null };
+}
+
+// EQUIPES -------------------------------------------------------------
+
+/** Roda um caso de uso do projeto e devolve o estado do formulário. */
+async function executar(projetoId: string, acao: () => Promise<unknown>): Promise<EstadoForm> {
+  try {
+    await acao();
+  } catch (erro) {
+    return erroParaEstado(erro);
+  }
+  revalidatePath(`/projetos/${projetoId}`);
+  return { erro: null };
+}
+
+export async function criarEquipeAction(
+  projetoId: string,
+  _estado: EstadoForm,
+  formData: FormData,
+): Promise<EstadoForm> {
+  return executar(projetoId, async () =>
+    criarEquipe(await deps(), projetoId, {
+      codigo: campo(formData, "codigo"),
+      nome: campo(formData, "nome"),
+    }),
+  );
+}
+
+export async function renomearEquipeAction(
+  projetoId: string,
+  equipeId: string,
+  _estado: EstadoForm,
+  formData: FormData,
+): Promise<EstadoForm> {
+  return executar(projetoId, async () =>
+    renomearEquipe(await deps(), projetoId, equipeId, { nome: campo(formData, "nome") }),
+  );
+}
+
+export async function excluirEquipeAction(projetoId: string, equipeId: string): Promise<EstadoForm> {
+  return executar(projetoId, async () => excluirEquipe(await deps(), projetoId, equipeId));
+}
+
+export async function adicionarMembroEquipeAction(
+  projetoId: string,
+  equipeId: string,
+  _estado: EstadoForm,
+  formData: FormData,
+): Promise<EstadoForm> {
+  return executar(projetoId, async () =>
+    adicionarMembroEquipe(await deps(), projetoId, equipeId, campo(formData, "usuarioId")),
+  );
+}
+
+export async function removerMembroEquipeAction(
+  projetoId: string,
+  equipeId: string,
+  usuarioId: string,
+): Promise<EstadoForm> {
+  return executar(projetoId, async () =>
+    removerMembroEquipe(await deps(), projetoId, equipeId, usuarioId),
+  );
 }

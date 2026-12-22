@@ -1,5 +1,6 @@
 import { ErroNaoAutenticado, ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
 import type { Sessao } from "@/dominio/compartilhado/sessao";
+import type { EquipeRepositorio } from "@/dominio/equipe/repositorio";
 import type { MembroOrganizacao, PapelOrganizacao } from "@/dominio/organizacao/organizacao";
 import type { OrganizacaoRepositorio } from "@/dominio/organizacao/repositorio";
 import type { Papel } from "@/dominio/permissao/papel";
@@ -15,6 +16,7 @@ export type Deps = {
   papeis: PapelRepositorio;
   projetos: ProjetoRepositorio;
   membros: MembroRepositorio;
+  equipes: EquipeRepositorio;
 };
 
 export async function exigirUsuario(sessao: Sessao): Promise<string> {

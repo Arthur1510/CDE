@@ -4,6 +4,7 @@
 
 import "server-only";
 import type { Deps } from "@/aplicacao/dependencias";
+import { criarEquipeRepositorioSupabase } from "./supabase/equipe.repositorio.supabase";
 import { criarOrganizacaoRepositorioSupabase } from "./supabase/organizacao.repositorio.supabase";
 import { criarPapelRepositorioSupabase } from "./supabase/papel.repositorio.supabase";
 import {
@@ -22,5 +23,6 @@ export async function deps(): Promise<Deps> {
     papeis: criarPapelRepositorioSupabase(supabase),
     projetos: criarProjetoRepositorioSupabase(supabase),
     membros: criarMembroRepositorioSupabase(supabase),
+    equipes: criarEquipeRepositorioSupabase(supabase),
   };
 }

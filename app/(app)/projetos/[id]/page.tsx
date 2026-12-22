@@ -12,7 +12,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { definirMembroAction, editarProjetoAction, removerMembroAction } from "../actions";
+import {
+  adicionarMembroEquipeAction,
+  criarEquipeAction,
+  definirMembroAction,
+  editarProjetoAction,
+  excluirEquipeAction,
+  removerMembroAction,
+  removerMembroEquipeAction,
+  renomearEquipeAction,
+} from "../actions";
 
 // [id] na pasta = rota dinâmica: /projetos/qualquer-coisa.
 // O valor chega em "params", que é uma Promise nesta versão do Next.
@@ -40,6 +49,7 @@ async function Projeto({ params }: Props) {
   const {
     projeto,
     membros,
+    equipes,
     usuarioId,
     meuPapel,
     possoConfigurar,
@@ -152,6 +162,131 @@ async function Projeto({ params }: Props) {
                 </SelectNativo>
               </div>
               <Button type="submit">Salvar</Button>
+            </FormAcao>
+          </div>
+        )}
+      </section>
+
+      {/* EQUIPES ---------------------------------------------------- */}
+      <section className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">Equipes</h2>
+          <p className="text-sm text-muted-foreground">
+            Cada equipe produz documentos. O código dela (ex.: ARQ) é o originador no código dos
+            documentos e não muda depois de criado.
+          </p>
+        </div>
+
+        {equipes.length === 0 && (
+          <p className="text-sm text-muted-foreground">Este projeto ainda não tem equipes.</p>
+        )}
+
+        {equipes.map((equipe) => {
+          const foraDaEquipe = membros.filter(
+            (m) => !equipe.membros.some((em) => em.usuarioId === m.usuarioId),
+          );
+          return (
+            <div key={equipe.id} className="border rounded-lg p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs bg-muted rounded px-2 py-0.5">{equipe.codigo}</span>
+                  <span className="font-medium">{equipe.nome}</span>
+                </div>
+                {possoGerenciarMembros && (
+                  <FormAcao
+                    action={excluirEquipeAction.bind(null, projeto.id, equipe.id)}
+                    className="flex flex-col items-end"
+                  >
+                    <Button type="submit" variant="ghost" size="sm">
+                      Excluir equipe
+                    </Button>
+                  </FormAcao>
+                )}
+              </div>
+
+              {equipe.membros.length ? (
+                <ul className="divide-y border rounded-md">
+                  {equipe.membros.map((pessoa) => (
+                    <li key={pessoa.usuarioId} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <span className="text-sm">
+                        {nomeDeExibicao(pessoa)}
+                        {pessoa.usuarioId === usuarioId && (
+                          <span className="text-muted-foreground"> (você)</span>
+                        )}
+                      </span>
+                      {(possoGerenciarMembros || pessoa.usuarioId === usuarioId) && (
+                        <FormAcao
+                          action={removerMembroEquipeAction.bind(null, projeto.id, equipe.id, pessoa.usuarioId)}
+                          className="flex flex-col items-end"
+                        >
+                          <Button type="submit" variant="ghost" size="sm">
+                            {pessoa.usuarioId === usuarioId ? "Sair" : "Tirar"}
+                          </Button>
+                        </FormAcao>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">Ninguém nesta equipe ainda.</p>
+              )}
+
+              {possoGerenciarMembros && (
+                <div className="flex flex-wrap gap-3">
+                  {foraDaEquipe.length > 0 && (
+                    <FormAcao
+                      action={adicionarMembroEquipeAction.bind(null, projeto.id, equipe.id)}
+                      className="flex flex-wrap items-end gap-2"
+                    >
+                      <div className="grid gap-1.5">
+                        <Label htmlFor={`add-${equipe.id}`}>Adicionar membro do projeto</Label>
+                        <SelectNativo id={`add-${equipe.id}`} name="usuarioId">
+                          {foraDaEquipe.map((m) => (
+                            <option key={m.usuarioId} value={m.usuarioId}>
+                              {nomeDeExibicao(m)}
+                            </option>
+                          ))}
+                        </SelectNativo>
+                      </div>
+                      <Button type="submit" variant="outline">
+                        Adicionar
+                      </Button>
+                    </FormAcao>
+                  )}
+                  <FormAcao
+                    action={renomearEquipeAction.bind(null, projeto.id, equipe.id)}
+                    className="flex flex-wrap items-end gap-2"
+                  >
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`nome-${equipe.id}`}>Nome</Label>
+                      <Input id={`nome-${equipe.id}`} name="nome" defaultValue={equipe.nome} required />
+                    </div>
+                    <Button type="submit" variant="outline">
+                      Renomear
+                    </Button>
+                  </FormAcao>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {possoGerenciarMembros && (
+          <div className="border rounded-lg p-5 flex flex-col gap-3">
+            <h3 className="font-medium text-sm">Nova equipe</h3>
+            <FormAcao
+              action={criarEquipeAction.bind(null, projeto.id)}
+              className="flex flex-wrap items-end gap-3"
+            >
+              <div className="grid gap-1.5">
+                <Label htmlFor="equipe-codigo">Código</Label>
+                <Input id="equipe-codigo" name="codigo" placeholder="ARQ" className="w-28 uppercase" required />
+              </div>
+              <div className="grid gap-1.5 flex-1 min-w-48">
+                <Label htmlFor="equipe-nome">Nome</Label>
+                <Input id="equipe-nome" name="nome" placeholder="Arquitetura" required />
+              </div>
+              <Button type="submit">Criar equipe</Button>
             </FormAcao>
           </div>
         )}

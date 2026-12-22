@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { ErroConflito, ErroValidacao } from "./compartilhado/erros";
 import { normalizarEmail } from "./compartilhado/usuario";
 import {
+  equipesDoUsuario,
+  garantirQuePodeEntrarNaEquipe,
+  normalizarCodigoEquipe,
+  validarDadosEquipe,
+  type Equipe,
+} from "./equipe/equipe";
+import {
   garantirQueRestaAdminOrganizacao,
   podeCriarProjeto,
   validarNomeOrganizacao,
@@ -110,5 +117,36 @@ describe("projeto: sempre resta um Administrador", () => {
   it("permite quando há outro Administrador ou o alvo não é Administrador", () => {
     expect(() => garantirQueRestaAdministrador([ana, { ...beto, papel: administrador }], "ana", null)).not.toThrow();
     expect(() => garantirQueRestaAdministrador([ana, beto], "beto", null)).not.toThrow();
+  });
+});
+
+describe("equipes", () => {
+  const ana = { usuarioId: "ana", email: "a@x.com", nome: null };
+  const beto = { usuarioId: "beto", email: "b@x.com", nome: null };
+  const arq: Equipe = { id: "e1", projetoId: "p", codigo: "ARQ", nome: "Arquitetura", membros: [ana] };
+  const est: Equipe = { id: "e2", projetoId: "p", codigo: "EST", nome: "Estrutura", membros: [] };
+
+  it.each([[" arq ", "ARQ"], ["est2", "EST2"]])("normaliza o código %j para %j", (entrada, esperado) => {
+    expect(normalizarCodigoEquipe(entrada)).toBe(esperado);
+  });
+
+  it.each(["A", "ARQUITE", "AR-Q", "AR Q", ""])("rejeita o código %j", (codigo) => {
+    expect(() => normalizarCodigoEquipe(codigo)).toThrow(ErroValidacao);
+  });
+
+  it("valida o nome", () => {
+    expect(validarDadosEquipe({ codigo: "arq", nome: " Arquitetura " })).toEqual({ codigo: "ARQ", nome: "Arquitetura" });
+    expect(() => validarDadosEquipe({ codigo: "ARQ", nome: "A" })).toThrow(ErroValidacao);
+  });
+
+  it("só membros do projeto entram, e uma vez só", () => {
+    expect(() => garantirQuePodeEntrarNaEquipe(est, [ana], "beto")).toThrow("Só membros do projeto");
+    expect(() => garantirQuePodeEntrarNaEquipe(arq, [ana, beto], "ana")).toThrow(ErroConflito);
+    expect(() => garantirQuePodeEntrarNaEquipe(arq, [ana, beto], "beto")).not.toThrow();
+  });
+
+  it("lista as equipes de uma pessoa", () => {
+    expect(equipesDoUsuario([arq, est], "ana").map((e) => e.codigo)).toEqual(["ARQ"]);
+    expect(equipesDoUsuario([arq, est], "beto")).toEqual([]);
   });
 });
