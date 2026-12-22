@@ -52,9 +52,14 @@ async function Organizacao({ params }: Props) {
           <h1 className="text-2xl font-bold mt-3">{organizacao.nome}</h1>
           <p className="text-sm text-muted-foreground">Você é {meuPapel} desta organização.</p>
         </div>
-        <Button asChild variant="outline">
-          <Link href={`/organizacoes/${organizacao.id}/papeis`}>Papéis e permissões</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href={`/organizacoes/${organizacao.id}/marca`}>Marca</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href={`/organizacoes/${organizacao.id}/papeis`}>Papéis e permissões</Link>
+          </Button>
+        </div>
       </div>
 
       {/* PROJETOS -------------------------------------------------- */}

@@ -74,6 +74,9 @@ async function Projeto({ params }: Props) {
         <p className="text-sm text-muted-foreground mt-2">
           Seu papel neste projeto: <Badge variant="outline">{meuPapel.nome}</Badge>
         </p>
+        <Button asChild className="mt-4">
+          <Link href={`/projetos/${projeto.id}/documentos`}>Documentos do projeto</Link>
+        </Button>
       </div>
 
       {possoConfigurar && (
