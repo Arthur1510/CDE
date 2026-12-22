@@ -74,9 +74,6 @@ async function Projeto({ params }: Props) {
         <p className="text-sm text-muted-foreground mt-2">
           Seu papel neste projeto: <Badge variant="outline">{meuPapel.nome}</Badge>
         </p>
-        <Link href={`/projetos/${projeto.id}/modus`} className="text-sm underline underline-offset-2">
-          Ver esta página com o Trimble Modus (prova de conceito)
-        </Link>
       </div>
 
       {possoConfigurar && (

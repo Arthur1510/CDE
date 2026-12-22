@@ -19,13 +19,8 @@ const compat = new FlatCompat({
 // As setas só apontam para dentro: o domínio não conhece ninguém.
 // ---------------------------------------------------------------------
 const FRAMEWORKS = {
-  group: ["@supabase/*", "@trimble-oss/*", "next", "next/*", "react", "react/*", "react-dom"],
+  group: ["@supabase/*", "next", "next/*", "react", "react/*", "react-dom"],
   message: "Esta camada não pode depender de framework nem de banco de dados.",
-};
-
-const MODUS_SO_NO_ADAPTADOR = {
-  group: ["@trimble-oss/*"],
-  message: "Importe os componentes Modus de @/components/modus (o adaptador), nunca da biblioteca direto.",
 };
 
 const eslintConfig = [
@@ -78,18 +73,9 @@ const eslintConfig = [
               group: ["@supabase/*", "@/infra/supabase/*"],
               message: "Use os casos de uso de @/aplicacao (e @/infra/container para as dependências).",
             },
-            MODUS_SO_NO_ADAPTADOR,
           ],
         },
       ],
-    },
-  },
-  {
-    // Biblioteca de UI só dentro do adaptador: trocar de biblioteca = mexer só nele
-    files: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}"],
-    ignores: ["app/(app)/**", "components/modus/**"],
-    rules: {
-      "no-restricted-imports": ["error", { patterns: [MODUS_SO_NO_ADAPTADOR] }],
     },
   },
 ];
