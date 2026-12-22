@@ -31,7 +31,7 @@ export async function editarProjetoAction(
     return erroParaEstado(erro);
   }
 
-  revalidatePath(`/projetos/${projetoId}`);
+  revalidatePath(`/projetos/${projetoId}`, "layout");
   return { erro: null };
 }
 
@@ -49,7 +49,7 @@ export async function definirMembroAction(
     return erroParaEstado(erro);
   }
 
-  revalidatePath(`/projetos/${projetoId}`);
+  revalidatePath(`/projetos/${projetoId}`, "layout");
   return { erro: null };
 }
 
@@ -63,7 +63,7 @@ export async function removerMembroAction(
     return erroParaEstado(erro);
   }
 
-  revalidatePath(`/projetos/${projetoId}`);
+  revalidatePath(`/projetos/${projetoId}`, "layout");
   return { erro: null };
 }
 
@@ -76,7 +76,7 @@ async function executar(projetoId: string, acao: () => Promise<unknown>): Promis
   } catch (erro) {
     return erroParaEstado(erro);
   }
-  revalidatePath(`/projetos/${projetoId}`);
+  revalidatePath(`/projetos/${projetoId}`, "layout");
   return { erro: null };
 }
 
