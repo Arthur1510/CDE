@@ -1,5 +1,7 @@
 import { AuthButton } from "@/components/auth-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { UsuarioMock } from "@/components/usuario-mock";
+import { modoMock } from "@/infra/memoria/config";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -19,10 +21,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
           <div className="flex items-center gap-3">
-            {/* AuthButton lê os cookies da sessão, por isso fica em Suspense */}
-            <Suspense>
-              <AuthButton />
-            </Suspense>
+            {/* Lê os cookies da sessão, por isso fica em Suspense */}
+            <Suspense>{modoMock ? <UsuarioMock /> : <AuthButton />}</Suspense>
             <ThemeSwitcher />
           </div>
         </nav>
