@@ -1,33 +1,10 @@
-import { AuthButton } from "@/components/auth-button";
-import { ThemeSwitcher } from "@/components/theme-switcher";
-import { UsuarioMock } from "@/components/usuario-mock";
-import { modoMock } from "@/infra/memoria/config";
-import Link from "next/link";
-import { Suspense } from "react";
+import { Casca } from "@/components/casca/casca";
+import { usuarioAtual } from "@/components/casca/usuario-atual";
 
 // Pastas entre parênteses, como (app), são "route groups": servem para
 // compartilhar este layout sem aparecer na URL.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-screen flex flex-col">
-      <header className="border-b">
-        <nav className="mx-auto max-w-5xl flex items-center justify-between h-14 px-5 text-sm">
-          <div className="flex items-center gap-6">
-            <Link href="/organizacoes" className="font-bold text-base">
-              CDE
-            </Link>
-            <Link href="/organizacoes" className="text-muted-foreground hover:text-foreground">
-              Organizações
-            </Link>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Lê os cookies da sessão, por isso fica em Suspense */}
-            <Suspense>{modoMock ? <UsuarioMock /> : <AuthButton />}</Suspense>
-            <ThemeSwitcher />
-          </div>
-        </nav>
-      </header>
-      <main className="flex-1 w-full mx-auto max-w-5xl p-5">{children}</main>
-    </div>
-  );
+  // Sem await: a promessa vai para a casca, que espera por ela dentro de um
+  // Suspense. Assim a moldura da página não depende da leitura dos cookies.
+  return <Casca usuario={usuarioAtual()}>{children}</Casca>;
 }

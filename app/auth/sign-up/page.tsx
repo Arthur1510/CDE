@@ -1,11 +1,13 @@
-import { SignUpForm } from "@/components/sign-up-form";
+import type { Metadata } from "next";
+import { FormularioCadastro } from "@/components/conta/formularios";
+import { MolduraConta } from "@/components/conta/moldura";
 
-export default function Page() {
+export const metadata: Metadata = { title: "Criar conta" };
+
+export default function CadastroPage() {
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <SignUpForm />
-      </div>
-    </div>
+    <MolduraConta titulo="Criar conta" descricao="Com a conta criada, você pode ser convidado para organizações e projetos.">
+      <FormularioCadastro />
+    </MolduraConta>
   );
 }

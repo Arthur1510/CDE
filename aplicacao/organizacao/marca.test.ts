@@ -20,9 +20,25 @@ beforeEach(async () => {
 });
 
 describe("marca da organização", () => {
-  it("começa vazia: a tela mostra o nome padrão, sem cor nem logo", async () => {
+  it("começa vazia: a tela mostra o padrão da instalação", async () => {
+    const padrao = { nome: "Empresa", corPrimaria: "#103663", logoUrl: "/marca/logo.png" };
     const { marca } = await obterMarca(mundo.deps, orgId);
-    expect(exibirMarca(marca, "/logo")).toEqual({ nome: "CDE", corPrimaria: null, corTextoPrimaria: null, logoUrl: null });
+    expect(exibirMarca(marca, "/logo", padrao)).toEqual({
+      nome: "Empresa",
+      corPrimaria: "#103663",
+      corTextoPrimaria: "#ffffff",
+      logoUrl: "/marca/logo.png",
+      personalizada: false,
+    });
+
+    await salvarMarca(mundo.deps, orgId, { nome: "Construtora X", corPrimaria: "#ffcc00" });
+    const { marca: depois } = await obterMarca(mundo.deps, orgId);
+    expect(exibirMarca(depois, "/logo", padrao)).toMatchObject({
+      nome: "Construtora X",
+      corTextoPrimaria: "#000000",
+      logoUrl: "/marca/logo.png", // sem logo próprio, continua o do padrão
+      personalizada: true,
+    });
   });
 
   it("o admin salva nome e cor (normalizada); campos vazios voltam ao padrão", async () => {

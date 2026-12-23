@@ -1,11 +1,13 @@
-import { UpdatePasswordForm } from "@/components/update-password-form";
+import type { Metadata } from "next";
+import { FormularioNovaSenha } from "@/components/conta/formularios";
+import { MolduraConta } from "@/components/conta/moldura";
 
-export default function Page() {
+export const metadata: Metadata = { title: "Nova senha" };
+
+export default function NovaSenhaPage() {
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <UpdatePasswordForm />
-      </div>
-    </div>
+    <MolduraConta titulo="Nova senha" descricao="Escolha a senha que você vai usar daqui em diante.">
+      <FormularioNovaSenha />
+    </MolduraConta>
   );
 }

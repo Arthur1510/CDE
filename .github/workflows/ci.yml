@@ -1,0 +1,41 @@
+# CI: roda sozinho a cada pull request e a cada push na main.
+# São as mesmas verificações que o CLAUDE.md pede antes de dizer "pronto".
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Um push novo na mesma branch cancela a execução anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # O build vem primeiro: ele gera os tipos das rotas que o tsc confere.
+      - name: Build (modo mock, sem Supabase)
+        run: npx next build
+        env:
+          CDE_MOCK: "1"
+      - name: Tipos
+        run: npx tsc --noEmit
+      - name: Lint e fronteiras da arquitetura
+        run: npm run lint
+      - name: Domínio e casos de uso
+        run: npm test
+      - name: Migrations e RLS
+        run: npm run test:banco
