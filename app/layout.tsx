@@ -6,7 +6,7 @@ import { fonteTexto, fonteTitulos } from "./fontes";
 // A ordem importa: Modus primeiro, os estilos do app depois.
 import "@trimble-oss/moduswebcomponents/modus-wc-styles.css";
 import "@trimble-oss/moduswebcomponents/modus-icons-regular.css";
-import "@trimble-oss/moduswebcomponents/modus-icons.css";
+import "./icones-modus.css";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
