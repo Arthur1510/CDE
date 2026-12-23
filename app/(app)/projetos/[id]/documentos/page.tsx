@@ -14,10 +14,10 @@ import { Label } from "@/components/ui/label";
 import { formatarData, formatarTamanho } from "@/lib/formatar";
 import {
   criarPastaAction,
-  enviarDocumentoAction,
   excluirPastaAction,
   renomearPastaAction,
 } from "./actions";
+import { FormularioEnvio } from "./formulario-envio";
 
 // /projetos/<id>/documentos?pasta=<pastaId>  (sem ?pasta = a raiz do projeto)
 type Props = {
@@ -141,29 +141,31 @@ async function Documentos({ params, searchParams }: Props) {
       <section className="border rounded-lg p-5 flex flex-col gap-3">
         <h2 className="font-semibold">Enviar arquivo para esta pasta</h2>
         {possoEnviar ? (
-          <FormAcao
-            action={enviarDocumentoAction.bind(null, projeto.id, pastaId)}
-            className="flex flex-wrap items-end gap-3"
-          >
-            <div className="grid gap-1.5">
-              <Label htmlFor="equipeId">Equipe originadora</Label>
-              <SelectNativo id="equipeId" name="equipeId">
-                {minhasEquipes.map((equipe) => (
-                  <option key={equipe.id} value={equipe.id}>
-                    {equipe.codigo} · {equipe.nome}
-                  </option>
-                ))}
-              </SelectNativo>
-            </div>
-            <div className="grid gap-1.5 flex-1 min-w-56">
-              <Label htmlFor="arquivo">Arquivo (até 50 MB)</Label>
-              <Input id="arquivo" name="arquivo" type="file" required />
-            </div>
-            <Button type="submit">Enviar</Button>
-            <p className="text-xs text-muted-foreground basis-full">
-              O documento nasce “Em progresso” e só a sua equipe o vê até ser compartilhado.
+          <>
+            {/* key: trocar de pasta cancela um envio em andamento e limpa o campo */}
+            <FormularioEnvio
+              key={pastaId}
+              projetoId={projeto.id}
+              alvo={{ tipo: "documento", pastaId }}
+              rotulo="Arquivo (até 50 MB; IFC até 500 MB)"
+              botao="Enviar"
+            >
+              <div className="grid gap-1.5">
+                <Label htmlFor="equipeId">Equipe originadora</Label>
+                <SelectNativo id="equipeId" name="equipeId">
+                  {minhasEquipes.map((equipe) => (
+                    <option key={equipe.id} value={equipe.id}>
+                      {equipe.codigo} · {equipe.nome}
+                    </option>
+                  ))}
+                </SelectNativo>
+              </div>
+            </FormularioEnvio>
+            <p className="text-xs text-muted-foreground">
+              O IFC é compactado antes do envio e precisa caber em 50 MB depois disso. O documento nasce “Em progresso” e
+              só a sua equipe o vê até ser compartilhado.
             </p>
-          </FormAcao>
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">
             Para enviar, você precisa da permissão “enviar documentos” e participar de uma equipe do projeto.

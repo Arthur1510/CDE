@@ -70,6 +70,8 @@ export function criarDocumentoRepositorioSupabase(db: Db): DocumentoRepositorio 
         p_mime_type: revisao.tipoMime,
         p_size: revisao.tamanho,
         p_storage_path: revisao.caminho,
+        p_compressed: revisao.compactado,
+        p_stored_size: revisao.tamanhoGuardado,
       });
       if (error) {
         throw traduzirErro(error, {
@@ -90,6 +92,8 @@ export function criarDocumentoRepositorioSupabase(db: Db): DocumentoRepositorio 
           mime_type: revisao.tipoMime,
           size_bytes: revisao.tamanho,
           storage_path: revisao.caminho,
+          compressed: revisao.compactado,
+          stored_bytes: revisao.tamanhoGuardado,
         })
         .select(COLUNAS_REVISAO)
         .single();

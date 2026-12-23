@@ -11,7 +11,7 @@ import { ErroConflito, ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
 import type { Pessoa } from "@/dominio/compartilhado/usuario";
 import type { Documento, Revisao } from "@/dominio/documento/documento";
 import type { Pasta } from "@/dominio/documento/pasta";
-import type { ArmazenamentoArquivos } from "@/dominio/documento/repositorio";
+import type { ArmazenamentoArquivos, ArmazenamentoDocumentos } from "@/dominio/documento/repositorio";
 import type { Equipe } from "@/dominio/equipe/equipe";
 import { MARCA_VAZIA, type Marca } from "@/dominio/organizacao/marca";
 import type { Convite, Organizacao, PapelOrganizacao } from "@/dominio/organizacao/organizacao";
@@ -37,6 +37,22 @@ export function criarArmazenamentoEmMemoria(): ArmazenamentoArquivos & { caminho
   };
 }
 
+/** O mesmo Map, visto pela porta dos documentos: o navegador fala com /api/mock/arquivos. */
+export function criarArmazenamentoDocumentosEmMemoria() {
+  const memoria = criarArmazenamentoEmMemoria();
+  const endereco = (caminho: string) => `/api/mock/arquivos?${new URLSearchParams({ caminho })}`;
+  const documentos: ArmazenamentoDocumentos = {
+    destinoDoEnvio: (caminho) => ({ tipo: "simples", endereco: endereco(caminho) }),
+    tamanhoGuardado: async (caminho) => (await memoria.ler(caminho))?.byteLength ?? null,
+    urlTemporaria: async (caminho, baixarComo) =>
+      (await memoria.ler(caminho))
+        ? endereco(caminho) + (baixarComo ? `&${new URLSearchParams({ baixarComo })}` : "")
+        : null,
+    remover: memoria.remover,
+  };
+  return { ...memoria, ...documentos };
+}
+
 export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[], idsDaCentral: string[] = []) {
   const organizacoes: (Organizacao & { criadaEm: string })[] = [];
   const convites: (Convite & { organizacaoId: string })[] = [];
@@ -50,7 +66,7 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[], idsDaCentral: 
   const pastas: Pasta[] = [];
   const documentos: Omit<Documento, "revisoes">[] = [];
   const revisoes: (Omit<Revisao, "enviadoPor"> & { enviadoPorId: string })[] = [];
-  const arquivos = criarArmazenamentoEmMemoria();
+  const arquivos = criarArmazenamentoDocumentosEmMemoria();
   const logos = criarArmazenamentoEmMemoria();
   let seq = 0;
   const novoId = (prefixo: string) => `${prefixo}${++seq}`;

@@ -9,10 +9,10 @@ import { deps } from "@/infra/container";
 import { SeloEstado } from "@/components/estado-documento";
 import { FormAcao } from "@/components/form-acao";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { formatarData, formatarTamanho, urlDaRevisao } from "@/lib/formatar";
-import { avancarEstadoAction, enviarRevisaoAction } from "../actions";
+import { avancarEstadoAction } from "../actions";
+import { BotaoBaixarCompactado } from "../botao-baixar";
+import { FormularioEnvio } from "../formulario-envio";
 
 type Props = { params: Promise<{ id: string; documentoId: string }> };
 
@@ -101,30 +101,34 @@ async function Documento({ params }: Props) {
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button asChild variant="outline" size="sm">
-                  <a href={urlDaRevisao(documento.id, revisao.numero)} target="_blank" rel="noreferrer">
-                    Abrir
-                  </a>
-                </Button>
-                <Button asChild variant="ghost" size="sm">
-                  <a href={urlDaRevisao(documento.id, revisao.numero, true)}>Baixar</a>
-                </Button>
+                {revisao.compactado ? (
+                  <BotaoBaixarCompactado urlDoLink={`${urlDaRevisao(documento.id, revisao.numero)}?link=1`} />
+                ) : (
+                  <>
+                    <Button asChild variant="outline" size="sm">
+                      <a href={urlDaRevisao(documento.id, revisao.numero)} target="_blank" rel="noreferrer">
+                        Abrir
+                      </a>
+                    </Button>
+                    <Button asChild variant="ghost" size="sm">
+                      <a href={urlDaRevisao(documento.id, revisao.numero, true)}>Baixar</a>
+                    </Button>
+                  </>
+                )}
               </div>
             </li>
           ))}
         </ul>
 
         {possoEnviarRevisao ? (
-          <FormAcao
-            action={enviarRevisaoAction.bind(null, projeto.id, documento.id)}
-            className="border rounded-lg p-5 flex flex-wrap items-end gap-3"
-          >
-            <div className="grid gap-1.5 flex-1 min-w-56">
-              <Label htmlFor="arquivo">Nova revisão (mesmo tipo de arquivo)</Label>
-              <Input id="arquivo" name="arquivo" type="file" required />
-            </div>
-            <Button type="submit">Enviar revisão</Button>
-          </FormAcao>
+          <div className="border rounded-lg p-5">
+            <FormularioEnvio
+              projetoId={projeto.id}
+              alvo={{ tipo: "revisao", documentoId: documento.id }}
+              rotulo="Nova revisão (mesmo tipo de arquivo)"
+              botao="Enviar revisão"
+            />
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">
             Só quem é da equipe originadora (e pode enviar documentos) envia revisões.
