@@ -1,0 +1,34 @@
+/* Fonte dos ícones 1.0, que alguns componentes do Modus ainda usam por dentro
+   (ex.: a chave e o olho do campo de senha). É o modus-icons.css do pacote, que
+   buscaria estes arquivos no jsDelivr: aqui eles vêm do nosso próprio site,
+   sem depender de terceiros nem avisar a eles cada visita. */
+@font-face {
+  font-family: "modus-icons";
+  src: url("../node_modules/@trimble-oss/modus-icons/dist/modus-outlined/fonts/modus-icons.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "modus-icons-outlined";
+  src: url("../node_modules/@trimble-oss/modus-icons/dist/modus-outlined/fonts/modus-icons.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "modus-icons-solid";
+  src: url("../node_modules/@trimble-oss/modus-icons/dist/modus-solid/fonts/modus-icons.woff2") format("woff2");
+  font-display: swap;
+}
+.modus-icons-outlined {
+  font-family: "modus-icons-outlined";
+  font-style: normal;
+  font-weight: normal;
+}
+.modus-icons-solid {
+  font-family: "modus-icons-solid";
+  font-style: normal;
+  font-weight: normal;
+}
+.modus-icons {
+  font-family: "modus-icons";
+  font-style: normal;
+  font-weight: normal;
+}

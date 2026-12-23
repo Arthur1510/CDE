@@ -16,6 +16,7 @@
     "@radix-ui/react-slot": "^1.2.2",
     "@supabase/ssr": "latest",
     "@supabase/supabase-js": "latest",
+    "@trimble-oss/modus-icons": "1.21.0",
     "@trimble-oss/moduswebcomponents": "1.25.0",
     "@trimble-oss/moduswebcomponents-react": "1.25.0-react19",
     "class-variance-authority": "^0.7.1",
