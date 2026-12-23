@@ -8,6 +8,6 @@ export default defineConfig({
     alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
   },
   test: {
-    include: ["dominio/**/*.test.ts", "aplicacao/**/*.test.ts", "infra/memoria/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "dominio/**/*.test.ts", "aplicacao/**/*.test.ts", "infra/memoria/**/*.test.ts"],
   },
 });
