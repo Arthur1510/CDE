@@ -1,11 +1,13 @@
-import { ForgotPasswordForm } from "@/components/forgot-password-form";
+import type { Metadata } from "next";
+import { FormularioRecuperarSenha } from "@/components/conta/formularios";
+import { MolduraConta } from "@/components/conta/moldura";
 
-export default function Page() {
+export const metadata: Metadata = { title: "Recuperar senha" };
+
+export default function RecuperarSenhaPage() {
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <ForgotPasswordForm />
-      </div>
-    </div>
+    <MolduraConta titulo="Recuperar senha" descricao="Informe seu e-mail e enviaremos um link para criar outra senha.">
+      <FormularioRecuperarSenha />
+    </MolduraConta>
   );
 }

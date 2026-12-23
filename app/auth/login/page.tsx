@@ -1,11 +1,13 @@
-import { LoginForm } from "@/components/login-form";
+import type { Metadata } from "next";
+import { FormularioEntrar } from "@/components/conta/formularios";
+import { MolduraConta } from "@/components/conta/moldura";
 
-export default function Page() {
+export const metadata: Metadata = { title: "Entrar" };
+
+export default function EntrarPage() {
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
-        <LoginForm />
-      </div>
-    </div>
+    <MolduraConta titulo="Entrar" descricao="Use seu e-mail e sua senha.">
+      <FormularioEntrar />
+    </MolduraConta>
   );
 }
