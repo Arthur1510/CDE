@@ -8,7 +8,8 @@
     "lint": "eslint .",
     "test": "node scripts/vitest.mjs run",
     "test:watch": "node scripts/vitest.mjs",
-    "test:banco": "node testes/banco/migrations.test.mjs"
+    "test:banco": "node testes/banco/migrations.test.mjs",
+    "test:uso": "node scripts/testes-de-uso.mjs"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.3.1",
@@ -27,11 +28,13 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "server-only": "^0.0.1",
-    "tailwind-merge": "^3.3.0"
+    "tailwind-merge": "^3.3.0",
+    "tus-js-client": "4.3.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@eslint/eslintrc": "^3",
+    "@playwright/test": "1.66.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",

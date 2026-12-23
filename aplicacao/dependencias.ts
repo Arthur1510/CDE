@@ -3,6 +3,7 @@ import type { CentralRepositorio } from "@/dominio/central/repositorio";
 import type { Sessao } from "@/dominio/compartilhado/sessao";
 import type {
   ArmazenamentoArquivos,
+  ArmazenamentoDocumentos,
   DocumentoRepositorio,
   PastaRepositorio,
 } from "@/dominio/documento/repositorio";
@@ -27,7 +28,7 @@ export type Deps = {
   pastas: PastaRepositorio;
   documentos: DocumentoRepositorio;
   /** Arquivos das revisões dos documentos. */
-  arquivos: ArmazenamentoArquivos;
+  arquivos: ArmazenamentoDocumentos;
   /** Logos das organizações (separado: outras regras de acesso). */
   logos: ArmazenamentoArquivos;
 };

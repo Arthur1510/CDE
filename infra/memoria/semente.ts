@@ -8,8 +8,6 @@ import { criarOrganizacao, definirSuspensao } from "@/aplicacao/central/casos-de
 import {
   avancarEstado,
   criarPasta,
-  enviarDocumento,
-  enviarRevisao,
 } from "@/aplicacao/documento/casos-de-uso";
 import { adicionarMembroEquipe, criarEquipe } from "@/aplicacao/equipe/casos-de-uso";
 import { enviarLogo, salvarMarca } from "@/aplicacao/organizacao/marca";
@@ -17,6 +15,7 @@ import { definirMembroOrganizacao } from "@/aplicacao/organizacao/casos-de-uso";
 import { criarPapel } from "@/aplicacao/permissao/casos-de-uso";
 import { criarProjeto, definirMembro } from "@/aplicacao/projeto/casos-de-uso";
 import { criarBancoEmMemoria, type UsuarioEmMemoria } from "./banco";
+import { enviarDocumento, enviarRevisao } from "./envio";
 
 /** Quem existe no modo mock. O "perfil" explica para que serve cada um nos testes. */
 export const USUARIOS_MOCK: (UsuarioEmMemoria & { perfil: string })[] = [
@@ -105,18 +104,18 @@ export async function criarBancoComSemente() {
 
   // Carla (ARQ): planta em 2 revisões, compartilhada e publicada pelo Bruno
   como("u-carla");
-  const planta = await enviarDocumento(deps, aurora.id, {
+  const planta = await enviarDocumento({ deps, arquivos: banco.arquivos }, aurora.id, {
     pastaId: pPlantas.id,
     equipeId: arq.id,
     arquivo: amostra("planta-baixa.pdf", "AUR-ARQ-PB-001 Planta baixa.pdf"),
   });
-  await enviarRevisao(deps, aurora.id, planta.id, amostra("planta-baixa.pdf", "AUR-ARQ-PB-001 Planta baixa.pdf"));
+  await enviarRevisao({ deps, arquivos: banco.arquivos }, aurora.id, planta.id, amostra("planta-baixa.pdf", "AUR-ARQ-PB-001 Planta baixa.pdf"));
   await avancarEstado(deps, aurora.id, planta.id);
   como("u-bruno");
   await avancarEstado(deps, aurora.id, planta.id);
   // …e um estudo ainda Em progresso: só a ARQ (e o Bruno) veem
   como("u-carla");
-  await enviarDocumento(deps, aurora.id, {
+  await enviarDocumento({ deps, arquivos: banco.arquivos }, aurora.id, {
     pastaId: pPlantas.id,
     equipeId: arq.id,
     arquivo: amostra("planta-baixa.pdf", "Estudo preliminar - layout.pdf"),
@@ -124,7 +123,7 @@ export async function criarBancoComSemente() {
 
   // Diego (EST): modelo IFC compartilhado para coordenação
   como("u-diego");
-  const modelo = await enviarDocumento(deps, aurora.id, {
+  const modelo = await enviarDocumento({ deps, arquivos: banco.arquivos }, aurora.id, {
     pastaId: pEst.id,
     equipeId: est.id,
     arquivo: amostra("edificio-exemplo.ifc", "AUR-EST-M3-001 Modelo estrutural.ifc"),

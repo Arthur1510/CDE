@@ -12,10 +12,11 @@ Plano, decisões e ordem de trabalho: [docs/visao-e-roadmap.md](docs/visao-e-roa
 | `npm run dev` | App com o Supabase (`.env.local`, ver `.env.example`). |
 | `npm test` | Vitest (domínio, casos de uso, semente). **Não rode `npx vitest`**: `scripts/vitest.mjs` contorna um bug do Vitest com a letra do drive no Windows. |
 | `npm run test:banco` | Roda todas as migrations num Postgres local (PGlite) que imita o Supabase e testa RLS e permissões. Deve terminar com "TUDO OK". |
+| `npm run test:uso` | Testes de uso com o Playwright, no modo mock (faz o build e usa a porta 3105). Filtre com `-- documentos` ou `-- --project=celular`. As fotos das telas ficam em `testes/uso/telas`. Na primeira vez: `npx playwright install --only-shell chromium`. |
 | `npx tsc --noEmit` e `npm run lint` | Tipos e fronteiras de arquitetura. Erros em `.next/` vêm de tipos gerados antigos; somem no próximo build. |
 | `CDE_MOCK=1 npx next build` | Build para conferir no navegador com `next start`. **Sem `CDE_MOCK=1`, a página `/mock` sai como 404.** |
 
-Antes de dizer que algo está pronto: `npm test`, `npm run test:banco` (se mexeu em migration), `tsc` e lint.
+Antes de dizer que algo está pronto: `npm test`, `npm run test:banco` (se mexeu em migration), `tsc` e lint. Se mexeu em tela ou fluxo, acrescente ou ajuste o roteiro em `testes/uso` e chame o subagente **testador-de-uso**, que roda os roteiros e olha as fotos.
 
 ## Arquitetura (Clean Architecture)
 

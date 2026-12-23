@@ -4,6 +4,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
+import { PASTA_COM_CONTEUDO } from "@/dominio/documento/pasta";
 import type { DocumentoRepositorio, PastaRepositorio } from "@/dominio/documento/repositorio";
 import type { Database } from "./database.types";
 import { exigirLinhasAfetadas, traduzirErro } from "./erros";
@@ -38,7 +39,7 @@ export function criarPastaRepositorioSupabase(db: Db): PastaRepositorio {
     async excluir(pastaId) {
       const { error, count } = await db.from("folders").delete({ count: "exact" }).eq("id", pastaId);
       // a FK barra pasta com subpastas ou documentos (inclusive os que eu não vejo)
-      if (error) throw traduzirErro(error, { emUso: "Só é possível excluir pastas vazias." });
+      if (error) throw traduzirErro(error, { emUso: PASTA_COM_CONTEUDO });
       exigirLinhasAfetadas(count);
     },
   };
@@ -70,6 +71,8 @@ export function criarDocumentoRepositorioSupabase(db: Db): DocumentoRepositorio 
         p_mime_type: revisao.tipoMime,
         p_size: revisao.tamanho,
         p_storage_path: revisao.caminho,
+        p_compressed: revisao.compactado,
+        p_stored_size: revisao.tamanhoGuardado,
       });
       if (error) {
         throw traduzirErro(error, {
@@ -90,6 +93,8 @@ export function criarDocumentoRepositorioSupabase(db: Db): DocumentoRepositorio 
           mime_type: revisao.tipoMime,
           size_bytes: revisao.tamanho,
           storage_path: revisao.caminho,
+          compressed: revisao.compactado,
+          stored_bytes: revisao.tamanhoGuardado,
         })
         .select(COLUNAS_REVISAO)
         .single();

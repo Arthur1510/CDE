@@ -12,6 +12,9 @@
 
 # testing
 /coverage
+/testes/uso/relatorio
+/testes/uso/resultados
+/testes/uso/telas
 
 # next.js
 /.next/

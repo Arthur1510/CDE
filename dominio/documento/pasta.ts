@@ -12,6 +12,10 @@ export type Pasta = {
   nome: string;
 };
 
+/** Quem exclui pode não ver tudo o que está na pasta: a mensagem explica. */
+export const PASTA_COM_CONTEUDO =
+  "Só é possível excluir pastas vazias. Esta tem subpastas ou documentos, talvez Em progresso de outra equipe.";
+
 // Barras confundiriam o caminho; o resto é livre (acentos, espaços…)
 const CARACTERES_PROIBIDOS = /[\\/]/;
 
@@ -31,6 +35,11 @@ export function subpastas(pastas: Pasta[], paiId: string | null): Pasta[] {
   return pastas
     .filter((p) => p.paiId === paiId)
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** A árvore em lista: cada pasta seguida das que estão dentro dela. */
+export function pastasEmOrdem(pastas: Pasta[], paiId: string | null = null): Pasta[] {
+  return subpastas(pastas, paiId).flatMap((p) => [p, ...pastasEmOrdem(pastas, p.id)]);
 }
 
 /** Da raiz até a pasta (inclusive), para montar a trilha de navegação. */

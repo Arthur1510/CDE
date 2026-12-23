@@ -39,3 +39,28 @@ jobs:
         run: npm test
       - name: Migrations e RLS
         run: npm run test:banco
+
+  # Um navegador percorre o app como uma pessoa. As fotos das telas e o
+  # relatório ficam 14 dias em "Artifacts", na página da execução.
+  uso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Navegador do Playwright
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Testes de uso
+        run: npm run test:uso
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: testes-de-uso
+          path: |
+            testes/uso/relatorio
+            testes/uso/telas
+          retention-days: 14

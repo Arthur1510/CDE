@@ -1,7 +1,7 @@
 "use client";
 
 import { ModusWcAlert, ModusWcButton, ModusWcModal, ModusWcTypography } from "@trimble-oss/moduswebcomponents-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EstadoForm } from "@/lib/form";
 
 const elemento = (id: string) => document.getElementById(id) as HTMLDialogElement | null;
@@ -18,6 +18,7 @@ export function Dialogo({
   botao,
   perigo = false,
   aoConfirmar,
+  aoFechar,
   children,
 }: {
   id: string;
@@ -25,10 +26,28 @@ export function Dialogo({
   botao: string;
   perigo?: boolean;
   aoConfirmar: () => Promise<EstadoForm>;
+  /** Sempre que fechar: depois de dar certo, em Cancelar ou com Esc. */
+  aoFechar?: () => void;
   children: React.ReactNode;
 }) {
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+
+  // guarda a versão mais nova da função sem reassinar o evento a cada render
+  const fechar = useRef(aoFechar);
+  useEffect(() => {
+    fechar.current = aoFechar;
+  });
+  useEffect(() => {
+    // o Modus cria o <dialog> depois, e "close" não sobe pelo DOM: daí o "capture"
+    const aoFecharDialogo = (e: Event) => {
+      if ((e.target as HTMLElement).id !== id) return;
+      setErro(null);
+      fechar.current?.();
+    };
+    document.addEventListener("close", aoFecharDialogo, true);
+    return () => document.removeEventListener("close", aoFecharDialogo, true);
+  }, [id]);
 
   async function confirmar() {
     if (enviando) return;
@@ -43,11 +62,6 @@ export function Dialogo({
     } finally {
       setEnviando(false);
     }
-  }
-
-  function cancelar() {
-    setErro(null);
-    elemento(id)?.close();
   }
 
   return (
@@ -71,7 +85,7 @@ export function Dialogo({
         {children}
       </div>
       <div slot="footer" className="flex w-full flex-wrap justify-end gap-2">
-        <ModusWcButton size="sm" color="tertiary" variant="outlined" onButtonClick={cancelar}>
+        <ModusWcButton size="sm" color="tertiary" variant="outlined" onButtonClick={() => elemento(id)?.close()}>
           Cancelar
         </ModusWcButton>
         <ModusWcButton

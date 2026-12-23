@@ -1,30 +1,43 @@
 // CASOS DE USO dos documentos do projeto: pastas, envio de arquivos,
 // revisões e a passagem pelos estados da ISO 19650.
 
-import { ErroConflito, ErroNaoEncontrado, ErroPermissao } from "@/dominio/compartilhado/erros";
+import { ErroConflito, ErroNaoEncontrado, ErroPermissao, ErroValidacao } from "@/dominio/compartilhado/erros";
 import {
+  caminhoValido,
+  deveCompactar,
   ESTADOS_DOCUMENTO,
   extensao,
   formatoDoArquivo,
   garantirNomeDeDocumentoLivre,
   motivoParaNaoEnviar,
   nomeDoDocumento,
+  novoCaminho,
   podeVerDocumento,
   proximaTransicao,
   revisaoAtual,
   tipoDeVisualizacao,
   tipoMimeSeguro,
   validarArquivo,
+  validarTamanhoGuardado,
   type Ator,
+  type DadosRevisao,
   type Documento,
 } from "@/dominio/documento/documento";
-import { caminhoDaPasta, garantirNomeLivre, subpastas, validarNomePasta } from "@/dominio/documento/pasta";
+import { caminhoDaPasta, garantirNomeLivre, PASTA_COM_CONTEUDO, pastasEmOrdem, validarNomePasta } from "@/dominio/documento/pasta";
 import { equipesDoUsuario } from "@/dominio/equipe/equipe";
 import { temPermissao } from "@/dominio/permissao/papel";
 import { contextoNoProjeto, type Deps } from "../dependencias";
 
-/** Um arquivo recebido da tela, já em bytes (o caso de uso não conhece File nem FormData). */
-export type ArquivoRecebido = { nome: string; conteudo: Uint8Array };
+/** O arquivo que a pessoa escolheu. Os bytes não passam por aqui. */
+export type ArquivoEscolhido = { nome: string; tamanho: number };
+
+/** O que o navegador enviou ao armazenamento, no caminho dado por prepararEnvio. */
+export type ArquivoEnviado = ArquivoEscolhido & { caminho: string; compactado: boolean };
+
+/** Para onde o arquivo vai: um documento novo ou a próxima revisão de um que já existe. */
+export type AlvoDoEnvio =
+  | { tipo: "documento"; pastaId: string | null; equipeId: string }
+  | { tipo: "revisao"; documentoId: string };
 
 /** Quem sou eu no projeto, mais as equipes de que participo. */
 async function contextoDocumentos(deps: Deps, projetoId: string) {
@@ -58,25 +71,33 @@ function exigirOrganizarPastas(ator: Ator) {
 
 // CONSULTAS ------------------------------------------------------------------
 
-/** Tudo o que o explorador de arquivos mostra para uma pasta (null = raiz). */
+/**
+ * Tudo o que a tela de documentos mostra. Com uma pasta aberta, traz os
+ * documentos dela e das pastas de dentro; sem pasta (null), os do projeto todo.
+ */
 export async function navegarDocumentos(deps: Deps, projetoId: string, pastaId: string | null) {
   const { projeto, meuPapel, equipes, minhasEquipes, ator } = await contextoDocumentos(deps, projetoId);
   const [pastas, todos] = await Promise.all([buscarPasta(deps, projetoId, pastaId), deps.documentos.listar(projetoId)]);
-  const visiveis = todos.filter((d) => podeVerDocumento(d, ator));
+  const mostradas = new Set([pastaId, ...pastasEmOrdem(pastas, pastaId).map((p) => p.id)]);
+  const possoOrganizarPastas = temPermissao(meuPapel, "documento.enviar");
 
   return {
     projeto,
-    meuPapel,
     pastas,
     caminho: caminhoDaPasta(pastas, pastaId),
-    subpastas: subpastas(pastas, pastaId),
-    documentos: visiveis
-      .filter((d) => d.pastaId === pastaId)
+    documentos: todos
+      .filter((d) => mostradas.has(d.pastaId) && podeVerDocumento(d, ator))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     equipes,
     minhasEquipes,
-    possoEnviar: temPermissao(meuPapel, "documento.enviar") && minhasEquipes.length > 0,
-    possoOrganizarPastas: temPermissao(meuPapel, "documento.enviar"),
+    /** Por que não posso enviar: falta a permissão no papel ou falta estar numa equipe. */
+    impedimentoDeEnvio: !possoOrganizarPastas
+      ? ("papel" as const)
+      : minhasEquipes.length === 0
+        ? ("equipe" as const)
+        : null,
+    possoOrganizarPastas,
+    possoGerenciarEquipes: temPermissao(meuPapel, "membros.gerenciar"),
   };
 }
 
@@ -103,13 +124,22 @@ export async function resumoDocumentos(deps: Deps, projetoId: string) {
 
 /** Um documento aberto no visualizador, na revisão pedida (ou na mais nova). */
 export async function obterDocumento(deps: Deps, projetoId: string, documentoId: string, numeroRevisao?: number) {
-  const { projeto, equipes, ator } = await contextoDocumentos(deps, projetoId);
+  const { projeto, membros, equipes, ator } = await contextoDocumentos(deps, projetoId);
   const documento = await buscarDocumentoVisivel(deps, projetoId, documentoId, ator);
   const revisao =
     numeroRevisao === undefined
       ? revisaoAtual(documento)
       : documento.revisoes.find((r) => r.numero === numeroRevisao);
   if (!revisao) throw new ErroNaoEncontrado("Revisão não encontrada.");
+
+  const transicao = proximaTransicao(documento, ator);
+  // quem pode dar o próximo passo: a mesma regra, aplicada a cada membro
+  const quemPode = membros
+    .filter((m) => {
+      const equipesIds = equipesDoUsuario(equipes, m.usuarioId).map((e) => e.id);
+      return proximaTransicao(documento, { papel: m.papel, equipesIds })?.permitido;
+    })
+    .map(({ usuarioId, nome, email }) => ({ usuarioId, nome, email }));
 
   const formato = formatoDoArquivo(revisao.nomeArquivo);
   const pastas = await deps.pastas.listar(projetoId);
@@ -123,13 +153,16 @@ export async function obterDocumento(deps: Deps, projetoId: string, documentoId:
     caminho: caminhoDaPasta(pastas, documento.pastaId),
     formato,
     visualizacao: tipoDeVisualizacao(formato),
-    transicao: proximaTransicao(documento, ator),
+    transicao: transicao && { ...transicao, quemPode },
     possoEnviarRevisao: motivoParaNaoEnviar(documento.equipeId, ator) === null,
   };
 }
 
-/** Os bytes de uma revisão, para o navegador baixar ou o visualizador abrir. */
-export async function lerArquivoDaRevisao(deps: Deps, documentoId: string, numero: number) {
+/**
+ * De onde baixar o arquivo de uma revisão. O endereço vale poucos minutos e
+ * só é criado depois de conferir que a pessoa pode ver o documento.
+ */
+export async function linkDaRevisao(deps: Deps, documentoId: string, numero: number, baixar: boolean) {
   const documento = await deps.documentos.buscarPorId(documentoId);
   if (!documento) throw new ErroNaoEncontrado("Documento não encontrado.");
   // confere que sou do projeto e posso ver o documento (o projeto vem do próprio documento)
@@ -138,10 +171,12 @@ export async function lerArquivoDaRevisao(deps: Deps, documentoId: string, numer
 
   const revisao = documento.revisoes.find((r) => r.numero === numero);
   if (!revisao) throw new ErroNaoEncontrado("Revisão não encontrada.");
-  const conteudo = await deps.arquivos.ler(revisao.caminho);
-  if (!conteudo) throw new ErroNaoEncontrado("Arquivo não encontrado.");
-
-  return { conteudo, nomeArquivo: revisao.nomeArquivo, tipoMime: tipoMimeSeguro(revisao.nomeArquivo) };
+  // compactado não abre direto no navegador: sempre baixa, com ".gz" no nome
+  const { compactado, nomeArquivo } = revisao;
+  const baixarComo = compactado ? `${nomeArquivo}.gz` : baixar ? nomeArquivo : null;
+  const url = await deps.arquivos.urlTemporaria(revisao.caminho, baixarComo);
+  if (!url) throw new ErroNaoEncontrado("Arquivo não encontrado.");
+  return { url, nomeArquivo, compactado };
 }
 
 // PASTAS ---------------------------------------------------------------------
@@ -173,71 +208,110 @@ export async function excluirPasta(deps: Deps, projetoId: string, pastaId: strin
   // no Supabase, quem barra nesse caso é a chave estrangeira
   const documentos = await deps.documentos.listar(projetoId);
   if (pastas.some((p) => p.paiId === pastaId) || documentos.some((d) => d.pastaId === pastaId)) {
-    throw new ErroConflito("Só é possível excluir pastas vazias.");
+    throw new ErroConflito(PASTA_COM_CONTEUDO);
   }
   await deps.pastas.excluir(pastaId);
 }
 
-// ARQUIVOS -------------------------------------------------------------------
+// ENVIO DE ARQUIVOS ----------------------------------------------------------
+// Em três passos, porque o arquivo vai do navegador direto ao armazenamento:
+//   1. prepararEnvio: confere tudo e diz para onde mandar;
+//   2. o navegador envia (infra/navegador/envio.ts);
+//   3. concluirEnvio: confere DE NOVO (o tempo passou, e o que volta do
+//      navegador pode ter sido adulterado) e só então registra a revisão.
 
-/** Guarda os bytes e devolve os dados da revisão. Se o passo seguinte falhar, apague com deps.arquivos.remover. */
-async function guardarArquivo(deps: Deps, projetoId: string, usuarioId: string, arquivo: ArquivoRecebido) {
-  const nomeArquivo = validarArquivo({ nome: arquivo.nome, tamanho: arquivo.conteudo.byteLength });
-  const tipoMime = tipoMimeSeguro(nomeArquivo);
-  // o nome original fica no banco; no armazenamento, um nome sem acentos nem espaços
-  const ext = extensao(nomeArquivo);
-  const caminho = `${projetoId}/${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
-  await deps.arquivos.salvar(caminho, arquivo.conteudo, tipoMime);
-  return { nomeArquivo, tipoMime, tamanho: arquivo.conteudo.byteLength, caminho, enviadoPorId: usuarioId };
-}
-
-/** Envia um arquivo novo: vira um documento Em progresso, com a revisão R01. */
-export async function enviarDocumento(
-  deps: Deps,
-  projetoId: string,
-  entrada: { pastaId: string | null; equipeId: string; arquivo: ArquivoRecebido },
-): Promise<Documento> {
+/** As regras de um envio, iguais nos passos 1 e 3. Devolve o nome limpo do arquivo. */
+async function conferirEnvio(deps: Deps, projetoId: string, alvo: AlvoDoEnvio, arquivo: ArquivoEscolhido) {
   const { usuarioId, equipes, ator } = await contextoDocumentos(deps, projetoId);
-  if (!equipes.some((e) => e.id === entrada.equipeId)) throw new ErroNaoEncontrado("Equipe não encontrada.");
-  const motivo = motivoParaNaoEnviar(entrada.equipeId, ator);
-  if (motivo) throw new ErroPermissao(motivo);
-  await buscarPasta(deps, projetoId, entrada.pastaId);
 
-  const nomeArquivo = validarArquivo({ nome: entrada.arquivo.nome, tamanho: entrada.arquivo.conteudo.byteLength });
-  const nome = nomeDoDocumento(nomeArquivo);
-  garantirNomeDeDocumentoLivre(await deps.documentos.listar(projetoId), entrada.pastaId, nome);
-
-  const revisao = await guardarArquivo(deps, projetoId, usuarioId, entrada.arquivo);
-  try {
-    return await deps.documentos.criar(
-      { projetoId, pastaId: entrada.pastaId, equipeId: entrada.equipeId, nome },
-      revisao,
+  if (alvo.tipo === "documento") {
+    if (!equipes.some((e) => e.id === alvo.equipeId)) throw new ErroNaoEncontrado("Equipe não encontrada.");
+    const motivo = motivoParaNaoEnviar(alvo.equipeId, ator);
+    if (motivo) throw new ErroPermissao(motivo);
+    await buscarPasta(deps, projetoId, alvo.pastaId);
+    const nomeArquivo = validarArquivo(arquivo);
+    garantirNomeDeDocumentoLivre(
+      await deps.documentos.listar(projetoId),
+      alvo.pastaId,
+      nomeDoDocumento(nomeArquivo),
     );
-  } catch (erro) {
-    await deps.arquivos.remover(revisao.caminho);
-    throw erro;
+    return { usuarioId, nomeArquivo };
   }
-}
 
-/** Envia uma nova revisão: mesmo formato de arquivo, e o documento volta para Em progresso. */
-export async function enviarRevisao(deps: Deps, projetoId: string, documentoId: string, arquivo: ArquivoRecebido) {
-  const { usuarioId, ator } = await contextoDocumentos(deps, projetoId);
-  const documento = await buscarDocumentoVisivel(deps, projetoId, documentoId, ator);
+  const documento = await buscarDocumentoVisivel(deps, projetoId, alvo.documentoId, ator);
   const motivo = motivoParaNaoEnviar(documento.equipeId, ator);
   if (motivo) throw new ErroPermissao(motivo);
-
-  const nomeArquivo = validarArquivo({ nome: arquivo.nome, tamanho: arquivo.conteudo.byteLength });
+  const nomeArquivo = validarArquivo(arquivo);
   const esperada = extensao(revisaoAtual(documento).nomeArquivo);
   if (extensao(nomeArquivo) !== esperada) {
     throw new ErroConflito(`A nova revisão deve ser do mesmo tipo do documento (.${esperada}).`);
   }
+  return { usuarioId, nomeArquivo };
+}
 
-  const revisao = await guardarArquivo(deps, projetoId, usuarioId, arquivo);
+/** Passo 1: a pessoa pode enviar este arquivo? Se sim, para onde. */
+export async function prepararEnvio(deps: Deps, projetoId: string, alvo: AlvoDoEnvio, arquivo: ArquivoEscolhido) {
+  const { nomeArquivo } = await conferirEnvio(deps, projetoId, alvo, arquivo);
+  const caminho = novoCaminho(projetoId, nomeArquivo);
+  return { caminho, destino: deps.arquivos.destinoDoEnvio(caminho) };
+}
+
+/**
+ * Passo 3: o arquivo chegou? Vira um documento Em progresso (R01) ou a
+ * próxima revisão, e nesse caso o documento volta para Em progresso.
+ */
+export async function concluirEnvio(
+  deps: Deps,
+  projetoId: string,
+  alvo: AlvoDoEnvio,
+  arquivo: ArquivoEnviado,
+): Promise<Documento> {
+  await exigirCaminhoLivre(deps, projetoId, arquivo.caminho);
   try {
-    return await deps.documentos.adicionarRevisao(documentoId, revisao);
+    const { usuarioId, nomeArquivo } = await conferirEnvio(deps, projetoId, alvo, arquivo);
+    if (arquivo.compactado && !deveCompactar(nomeArquivo)) {
+      throw new ErroValidacao("Este tipo de arquivo não é compactado.");
+    }
+    const tamanhoGuardado = await deps.arquivos.tamanhoGuardado(arquivo.caminho);
+    if (tamanhoGuardado === null) throw new ErroNaoEncontrado("O arquivo não chegou ao armazenamento. Envie de novo.");
+    validarTamanhoGuardado(tamanhoGuardado, arquivo.compactado);
+
+    const revisao: DadosRevisao = {
+      nomeArquivo,
+      tipoMime: tipoMimeSeguro(nomeArquivo),
+      // sem compactação, vale o tamanho medido, não o que o navegador informou
+      tamanho: arquivo.compactado ? arquivo.tamanho : tamanhoGuardado,
+      compactado: arquivo.compactado,
+      tamanhoGuardado,
+      caminho: arquivo.caminho,
+      enviadoPorId: usuarioId,
+    };
+    if (alvo.tipo === "documento") {
+      const { pastaId, equipeId } = alvo;
+      return await deps.documentos.criar({ projetoId, pastaId, equipeId, nome: nomeDoDocumento(nomeArquivo) }, revisao);
+    }
+    await deps.documentos.adicionarRevisao(alvo.documentoId, revisao);
+    return (await deps.documentos.buscarPorId(alvo.documentoId))!;
   } catch (erro) {
-    await deps.arquivos.remover(revisao.caminho);
+    // não virou revisão: não deixa o arquivo ocupando espaço
+    await deps.arquivos.remover(arquivo.caminho);
     throw erro;
+  }
+}
+
+/** O envio falhou ou foi cancelado no navegador: apaga o que tiver chegado. */
+export async function descartarEnvio(deps: Deps, projetoId: string, caminho: string): Promise<void> {
+  await exigirCaminhoLivre(deps, projetoId, caminho);
+  await deps.arquivos.remover(caminho);
+}
+
+/** O caminho é deste projeto e nenhuma revisão o usa (o banco também confere). */
+async function exigirCaminhoLivre(deps: Deps, projetoId: string, caminho: string) {
+  await contextoNoProjeto(deps, projetoId);
+  if (!caminhoValido(projetoId, caminho)) throw new ErroValidacao("Envio inválido. Envie o arquivo de novo.");
+  const documentos = await deps.documentos.listar(projetoId);
+  if (documentos.some((d) => d.revisoes.some((r) => r.caminho === caminho))) {
+    throw new ErroConflito("Este arquivo já foi registrado.");
   }
 }
 

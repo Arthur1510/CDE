@@ -9,7 +9,7 @@ import { cookies } from "next/headers";
 import type { Deps } from "@/aplicacao/dependencias";
 import { bancoMock, COOKIE_USUARIO_MOCK, modoMock } from "./memoria/mock";
 import { criarCentralRepositorioSupabase } from "./supabase/central.repositorio.supabase";
-import { criarArmazenamentoSupabase } from "./supabase/armazenamento.supabase";
+import { criarArmazenamentoDocumentosSupabase, criarArmazenamentoSupabase } from "./supabase/armazenamento.supabase";
 import {
   criarDocumentoRepositorioSupabase,
   criarPastaRepositorioSupabase,
@@ -42,7 +42,7 @@ export async function deps(): Promise<Deps> {
     equipes: criarEquipeRepositorioSupabase(supabase),
     pastas: criarPastaRepositorioSupabase(supabase),
     documentos: criarDocumentoRepositorioSupabase(supabase),
-    arquivos: criarArmazenamentoSupabase(supabase, "documentos"),
+    arquivos: criarArmazenamentoDocumentosSupabase(supabase),
     logos: criarArmazenamentoSupabase(supabase, "marcas"),
   };
 }

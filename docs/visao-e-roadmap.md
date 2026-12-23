@@ -20,7 +20,7 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 | Decisão | Por quê |
 |---|---|
 | Next.js 16 (App Router, Server Actions, Cache Components) | Front e back no mesmo projeto. |
-| Supabase (Postgres, Auth, Storage), **arquivos e modelos 3D no Supabase Storage para começar** | Banco com RLS, login e arquivos prontos. A expansão (S3, R2, Azure) fica preparada pela porta `ArmazenamentoArquivos` (seção 4). |
+| Supabase (Postgres, Auth, Storage), **arquivos e modelos 3D no Supabase Storage para começar** | Banco com RLS, login e arquivos prontos. A expansão (S3, R2, Azure) fica preparada pelas portas de armazenamento (seção 4). |
 | Clean Architecture: `dominio` → `aplicacao` → `infra` / `app` | As regras não dependem de framework. O ESLint garante as fronteiras entre camadas. |
 | RLS no banco **e** checagem nos casos de uso | Duas linhas de defesa. A tela nunca é a única barreira. |
 | **Acesso em três níveis: Central → Organização → Projeto** (como no Sienge). A Central (dona da instalação) cria as organizações, escolhe o primeiro administrador e pode suspender o acesso. **Só cria conta quem foi convidado.** | Ninguém entra por conta própria, e cada empresa cuida da sua equipe. |
@@ -59,10 +59,12 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 
 ## 4. Armazenamento e expansão
 
-- **Porta `ArmazenamentoArquivos`** no domínio. Hoje existem os adaptadores Supabase e memória; amanhã S3, R2 ou Azure, sem mexer nas regras.
-- **Envio direto do navegador para o Storage** com URL assinada que o caso de uso gera depois de conferir as permissões. Assim o arquivo não passa pelo servidor Next, que na Vercel aceita no máximo 4,5 MB por requisição, enquanto um IFC costuma ter dezenas ou centenas de MB. Depois do envio, o servidor só registra a revisão.
-- **Leitura por URL assinada de curta duração**, para os visualizadores 2D e 3D baixarem direto do Storage.
-- Limite por arquivo: no plano gratuito do Supabase é 50 MB. Modelos maiores pedem o plano pago ou o envio em partes (*resumable upload*). **[verificar o plano]**
+- **Duas portas** no domínio: `ArmazenamentoDocumentos` (revisões, com envio direto) e `ArmazenamentoArquivos` (logos). Hoje existem os adaptadores Supabase e memória; amanhã S3, R2 ou Azure, sem mexer nas regras.
+- **Envio direto do navegador para o Storage**, em partes de 6 MB que continuam de onde pararam. O servidor confere as permissões e escolhe o caminho; o navegador envia com a sessão da própria pessoa (o RLS vale de novo); o servidor confirma que o arquivo chegou e só então registra a revisão. Assim o arquivo não passa pela Vercel, que aceita no máximo 4,5 MB por requisição.
+- **IFC compactado (gzip) no navegador** antes do envio, e descompactado no download. Medido: 153 MB viraram 27 MB. O arquivo escolhido vai até 500 MB, desde que caiba no limite do Storage depois de compactado. O visualizador 3D vai precisar descompactar (`DecompressionStream`).
+- **Leitura por link de 5 minutos**, para o download e os visualizadores lerem direto do Storage.
+- **Limites do Supabase gratuito:** 50 MB por arquivo, 1 GB no total e 5 GB de download por mês. Para obras de verdade, plano Pro ou R2.
+- **Pendente:** limpar arquivos órfãos. Se a pessoa fechar a aba entre o envio e o registro, o arquivo fica no Storage sem revisão. Eles são os objetos do bucket `documentos` para os quais `is_file_in_use` responde "não".
 
 ## 5. O que já existe
 
@@ -75,8 +77,10 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 | Papéis e permissões | ✅ Três papéis de sistema e papéis próprios. O catálogo já prevê `apontamento.*` | migration 0002 |
 | Projetos e membros | ✅ Código do projeto, membros com papel, convidados | migrations 0001 e 0002 |
 | Equipes (originadores) | ✅ Código fixo (ex.: ARQ) e membros | migration 0003 |
+| Tela de documentos (Modus) | ✅ Árvore de pastas (onde está), abas de estado (quem vê e usa), envio e pastas em janelas, motivo quando não se pode enviar, linha de estados com quem pode dar o próximo passo | `components/documentos` |
+| Testes de uso | ✅ Playwright no modo mock, em computador e celular, com fotos das telas; subagente `testador-de-uso`; rodam no CI | `testes/uso`, `.claude/agents` |
 | Pastas | ✅ Árvore, renomear, excluir só se vazia | migration 0004 |
-| Documentos e revisões | ✅ Envio, revisões R01…, 3 estados (falta Arquivado), visibilidade, download | migration 0004 |
+| Documentos e revisões | ✅ Envio direto ao Storage com progresso e cancelar, IFC compactado, revisões R01…, 3 estados (falta Arquivado), visibilidade, download por link temporário | migrations 0004 e 0006, `infra/navegador` |
 | Marca da organização | ✅ Dados (nome, cor, logo); a casca ainda usa só a marca padrão | migration 0004 |
 | Casca do app (Modus) | ✅ Barra do topo, menu lateral por organização e projeto, tema claro/escuro, menu da conta; do celular ao desktop | `components/casca` |
 | Telas de conta (Modus) | ✅ Entrar, criar conta, recuperar e trocar senha, em português e com a marca | `components/conta` |
@@ -110,8 +114,8 @@ Os templates ficam em <https://modus.trimble.com/templates>. Cada um traz o cód
 |---|---|
 | 1 ✅ | Base de trabalho: `CLAUDE.md`, roadmap, CI. Reinstalar o Modus. **Application shell** e **login** com a logo própria. |
 | Extra ✅ | **Central de acesso**: três níveis, convites e suspensão. Usa parte da folga do dia 10. |
-| 2–3 | Núcleo ISO: estado **Arquivado**, modelo de pastas por projeto (editável), **envio direto ao Storage** com URL assinada. |
-| 4–5 | Telas Modus: organizações, projetos, membros e equipes, **File storage** (explorador de documentos). Saem as telas shadcn. |
+| 2–3 | Núcleo ISO: **envio direto ao Storage** ✅, estado **Arquivado**, modelo de pastas por projeto (editável). |
+| 4–5 | Telas Modus: organizações, projetos, membros e equipes. O explorador de documentos já foi antecipado ✅. Saem as telas shadcn. |
 | 6–7 | **Visualizadores 2D e 3D** (templates + motores do protótipo), lendo do Storage. |
 | 8 | **Apontamentos**: domínio com o "onde" em formato BCF, lista (Data table view), ligação com documento e, se der, pino no 3D. |
 | 9 | **Cronograma** (Timeline view): tarefas, datas, responsáveis. Sem dependências entre tarefas no MVP. |

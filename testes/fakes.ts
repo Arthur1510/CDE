@@ -4,6 +4,9 @@
 import { criarOrganizacao } from "@/aplicacao/central/casos-de-uso";
 import { criarBancoEmMemoria, type UsuarioEmMemoria } from "@/infra/memoria/banco";
 
+/** Envio completo de um arquivo, como o navegador faria. */
+export { enviarDocumento, enviarRevisao } from "@/infra/memoria/envio";
+
 const CENTRAL: UsuarioEmMemoria = { id: "central", email: "central@cde.com", nome: "Central" };
 
 export function criarMundoFalso(usuarios: UsuarioEmMemoria[], usuarioLogadoId: string | null) {

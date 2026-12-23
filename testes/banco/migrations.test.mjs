@@ -374,6 +374,39 @@ await como(GIL, `select set_organization_suspended('${orgNova}', false)`);
 ok((await visivel(CARLA)) === vistoAntes, "ao reativar, tudo volta como estava");
 ok((await como(HUGO, `update organizations set name = 'Construtora X Ltda.' where id = '${orgNova}'`)).affectedRows === 1, "admin edita o nome da organização");
 
+// --- Aula 6: envio direto ------------------------------------------------
+await db.exec(readFileSync(path.join(migDir, "0006_envio_direto.sql"), "utf8"));
+const arquivo = (uid, nome) => como(uid, `insert into storage.objects (bucket_id, name) values ('documentos', '${nome}')`);
+const vejoArquivo = async (uid, nome) => (await como(uid, `select 1 from storage.objects where name = '${nome}'`)).rows.length === 1;
+const criarDoc = (nome, caminho, extra = "") => `select create_document('${p6}', null, '${arq6}', '${nome}', '${nome}.ifc', 'application/x-step', 1000, '${caminho}'${extra}) as id`;
+const antiga = (await db.query(`select compressed, stored_bytes from document_revisions where storage_path = '${p6}/a.pdf'`)).rows[0];
+ok(antiga.compressed === false && antiga.stored_bytes === null, "revisões antigas seguem como não compactadas");
+
+await falhaComo(CARLA, criarDoc("modelo", `${p6}/m.ifc.gz`), "não foi encontrado");
+await arquivo(CARLA, `${p6}/m.ifc.gz`);
+ok(await vejoArquivo(CARLA, `${p6}/m.ifc.gz`), "quem enviou vê o próprio órfão");
+ok(!(await vejoArquivo(HUGO, `${p6}/m.ifc.gz`)), "…e mais ninguém, nem o administrador");
+await arquivo(HUGO, `${p6}/do-hugo.ifc`);
+await falhaComo(CARLA, criarDoc("roubado", `${p6}/do-hugo.ifc`), "não foi encontrado");
+const doc6 = (await como(CARLA, criarDoc("modelo", `${p6}/m.ifc.gz`, ", true, 200"))).rows[0].id;
+const rev6 = (await db.query(`select size_bytes, stored_bytes, compressed from document_revisions where document_id = '${doc6}'`)).rows[0];
+ok(Number(rev6.size_bytes) === 1000 && Number(rev6.stored_bytes) === 200 && rev6.compressed, "guarda o tamanho original, o ocupado e que está compactado");
+
+// Carla sai da equipe: não vê mais o Em progresso, e o arquivo dela está em uso
+await db.exec(`delete from team_members where team_id = '${arq6}' and user_id = '${CARLA}'`);
+ok(!(await vejoArquivo(CARLA, `${p6}/m.ifc.gz`)), "arquivo em uso não volta a ser órfão para quem deixou de ver o documento");
+ok((await como(CARLA, `delete from storage.objects where name = '${p6}/m.ifc.gz'`)).affectedRows === 0, "…e ela não consegue apagá-lo");
+await arquivo(CARLA, `${p6}/desistiu.ifc`);
+ok((await como(CARLA, `delete from storage.objects where name = '${p6}/desistiu.ifc'`)).affectedRows === 1, "quem enviou apaga o próprio órfão");
+await db.exec(`insert into team_members (team_id, project_id, user_id) values ('${arq6}', '${p6}', '${CARLA}')`);
+await arquivo(CARLA, `${p6}/versao-antiga.pdf`);
+await como(CARLA, `select create_document(p_project => '${p6}', p_folder => null, p_team => '${arq6}', p_name => 'antigo', p_file_name => 'a.pdf', p_mime_type => 'application/pdf', p_size => 1, p_storage_path => '${p6}/versao-antiga.pdf')`);
+ok(true, "a versão anterior do app continua criando documentos");
+await arquivo(CARLA, `${p6}/orfao.ifc`);
+await como(GIL, `select set_organization_suspended('${orgNova}', true)`);
+ok(!(await vejoArquivo(CARLA, `${p6}/orfao.ifc`)), "organização suspensa: nem o próprio órfão");
+await como(GIL, `select set_organization_suspended('${orgNova}', false)`);
+
 const anonChama = async (f) => (await db.query(`select has_function_privilege('anon', 'public.${f}', 'execute') as v`)).rows[0].v;
 ok(!(await anonChama("create_organization(text,text)")) && !(await anonChama("list_platform_organizations()")) && !(await anonChama("add_org_member_by_email(uuid,text,org_role)")), "anon não chama as funções da Central nem de convite");
 

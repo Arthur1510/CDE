@@ -200,7 +200,9 @@ export type Database = {
           number: number;
           file_name: string;
           mime_type: string;
-          size_bytes: number;
+          size_bytes: number; // do arquivo original
+          compressed: boolean;
+          stored_bytes: number | null; // null nas revisões anteriores à 0006
           storage_path: string;
           uploaded_by: string;
           uploaded_at: string;
@@ -211,6 +213,8 @@ export type Database = {
           file_name: string;
           mime_type: string;
           size_bytes: number;
+          compressed?: boolean;
+          stored_bytes?: number | null;
           storage_path: string;
           uploaded_by?: string; // o banco define
         };
@@ -272,6 +276,8 @@ export type Database = {
           p_mime_type: string;
           p_size: number;
           p_storage_path: string;
+          p_compressed?: boolean;
+          p_stored_size?: number | null;
         };
         Returns: string;
       };

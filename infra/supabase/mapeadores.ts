@@ -71,13 +71,13 @@ export function paraPasta(
 }
 
 export const COLUNAS_REVISAO =
-  "id, document_id, number, file_name, mime_type, size_bytes, storage_path, uploaded_by, uploaded_at, profile:profiles(email, full_name)";
+  "id, document_id, number, file_name, mime_type, size_bytes, compressed, storage_path, uploaded_by, uploaded_at, profile:profiles(email, full_name)";
 
 // um literal só (sem concatenar), para o supabase-js inferir o tipo da linha
 export const COLUNAS_DOCUMENTO =
-  "id, project_id, folder_id, team_id, name, state, document_revisions(id, document_id, number, file_name, mime_type, size_bytes, storage_path, uploaded_by, uploaded_at, profile:profiles(email, full_name))";
+  "id, project_id, folder_id, team_id, name, state, document_revisions(id, document_id, number, file_name, mime_type, size_bytes, compressed, storage_path, uploaded_by, uploaded_at, profile:profiles(email, full_name))";
 
-type LinhaRevisao = Omit<Tabelas["document_revisions"]["Row"], "uploaded_by"> & {
+type LinhaRevisao = Omit<Tabelas["document_revisions"]["Row"], "uploaded_by" | "stored_bytes"> & {
   uploaded_by: string;
   // null se o perfil não estiver visível (ex.: a pessoa saiu da organização)
   profile: { email: string; full_name: string | null } | null;
@@ -91,6 +91,7 @@ export function paraRevisao(linha: LinhaRevisao): Revisao {
     nomeArquivo: linha.file_name,
     tipoMime: linha.mime_type,
     tamanho: linha.size_bytes,
+    compactado: linha.compressed,
     caminho: linha.storage_path,
     enviadoPor: {
       usuarioId: linha.uploaded_by,
