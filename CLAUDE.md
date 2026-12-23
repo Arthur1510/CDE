@@ -45,7 +45,8 @@ Módulos novos (apontamentos, cronograma, custos…) seguem as regras de integra
 - **Identidade visual:** só em [config/marca.ts](config/marca.ts) (nome, cores, fontes, caminhos das logos), nos arquivos de `public/marca/` e nas importações de [app/fontes.ts](app/fontes.ts). Nunca escreva nome, cor ou logo da empresa em outro lugar. A marca de cada organização (tela "Marca", no banco) se sobrepõe ao padrão via `exibirMarca`. Hoje o padrão é a WCC Participações.
 - Interface com **Trimble Modus 2** (`@trimble-oss/moduswebcomponents` e `-react`), a partir dos templates de <https://modus.trimble.com/templates>. **Sem a logo e o nome da Trimble**: a marca é a do CDE ou a da organização.
 - Antes de mexer em UI, carregue a skill `modus-core` e a skill do componente. Para conferir props e eventos, use o MCP `modus-docs` com a versão do `package.json`. Para templates, use a skill `modus-template`.
-- As telas atuais em `app/(app)` (shadcn/Tailwind) são **provisórias** e serão trocadas pelo Modus (roadmap, dias 1 a 5). Não misture as duas bibliotecas na mesma tela.
+- As telas atuais em `app/(app)` (shadcn/Tailwind) são **provisórias** e serão trocadas pelo Modus (roadmap, dias 1 a 5). Não misture as duas bibliotecas na mesma tela. **Exceção até os dias 4 e 5:** as telas antigas ficam dentro da casca Modus, e as cores do Tailwind apontam para as variáveis do Modus (`tailwind.config.ts`).
+- **Casca** (`components/casca`): tela nova entra no menu por `itens.ts`. O Modus só é desenhado no navegador (`useMontado`), senão o React acusa erro de hidratação. O tema tem um dono só: o `data-theme` do `<html>`, pelo `next-themes`.
 - **Textos da interface em português**, seguindo a regra `modus-writing` adaptada: só a primeira letra maiúscula, botões com até duas palavras ("Enviar arquivo", "Salvar").
 
 ## Convenções

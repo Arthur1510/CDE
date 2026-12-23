@@ -72,8 +72,11 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 | Equipes (originadores) | ✅ Código fixo (ex.: ARQ) e membros | migration 0003 |
 | Pastas | ✅ Árvore, renomear, excluir só se vazia | migration 0004 |
 | Documentos e revisões | ✅ Envio, revisões R01…, 3 estados (falta Arquivado), visibilidade, download | migration 0004 |
-| Marca da organização | ✅ Dados (nome, cor, logo); ainda não aplicados na interface | migration 0004 |
-| Interface | ⚠️ Provisória (shadcn); será trocada pelo Modus | `app/(app)` |
+| Marca da organização | ✅ Dados (nome, cor, logo); a casca ainda usa só a marca padrão | migration 0004 |
+| Casca do app (Modus) | ✅ Barra do topo, menu lateral por organização e projeto, tema claro/escuro, menu da conta; do celular ao desktop | `components/casca` |
+| Telas de conta (Modus) | ✅ Entrar, criar conta, recuperar e trocar senha, em português e com a marca | `components/conta` |
+| Telas internas | ⚠️ Ainda em shadcn, dentro da casca Modus e com as cores dela; trocadas nos dias 4 e 5 | `app/(app)` |
+| CI | ✅ Build, tipos, lint, testes e migrations a cada pull request | `.github/workflows/ci.yml` |
 | Protótipo Modus e visualizadores PDF/IFC | 📦 Fora do repositório, para reaproveitar | `../CDE-prova-modus` |
 | Testes | ✅ Regras e casos de uso (Vitest), migrations com RLS (PGlite) | `npm test`, `npm run test:banco` |
 
@@ -100,7 +103,7 @@ Os templates ficam em <https://modus.trimble.com/templates>. Cada um traz o cód
 
 | Dia | Entrega |
 |---|---|
-| 1 | Base de trabalho: `CLAUDE.md`, roadmap, CI. Reinstalar o Modus. **Application shell** e **login** com a logo própria. |
+| 1 ✅ | Base de trabalho: `CLAUDE.md`, roadmap, CI. Reinstalar o Modus. **Application shell** e **login** com a logo própria. |
 | 2–3 | Núcleo ISO: estado **Arquivado**, modelo de pastas por projeto (editável), **envio direto ao Storage** com URL assinada. |
 | 4–5 | Telas Modus: organizações, projetos, membros e equipes, **File storage** (explorador de documentos). Saem as telas shadcn. |
 | 6–7 | **Visualizadores 2D e 3D** (templates + motores do protótipo), lendo do Storage. |
