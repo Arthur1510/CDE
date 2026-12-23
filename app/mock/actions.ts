@@ -23,12 +23,6 @@ export async function entrarComoAction(usuarioId: string) {
   redirect("/organizacoes");
 }
 
-export async function sairMockAction() {
-  exigirModoMock();
-  (await cookies()).delete(COOKIE_USUARIO_MOCK);
-  redirect("/mock");
-}
-
 export async function restaurarDadosMockAction() {
   exigirModoMock();
   restaurarBancoMock();

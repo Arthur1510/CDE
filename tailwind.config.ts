@@ -1,62 +1,40 @@
 import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
 
+// As cores do Tailwind apontam para as variáveis do Modus. Assim as telas
+// antigas (shadcn), que ficam dentro da casca nova até serem trocadas, usam a
+// mesma paleta, inclusive no tema escuro. O color-mix mantém funcionando a
+// transparência do Tailwind (ex.: bg-primary/90).
+const modus = (token: string) =>
+  `color-mix(in srgb, var(--modus-wc-color-${token}) calc(<alpha-value> * 100%), transparent)`;
+
 export default {
-  darkMode: ["class"],
-  content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  darkMode: ["selector", '[data-theme="modus-modern-dark"]'],
+  content: ["./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        chart: {
-          "1": "hsl(var(--chart-1))",
-          "2": "hsl(var(--chart-2))",
-          "3": "hsl(var(--chart-3))",
-          "4": "hsl(var(--chart-4))",
-          "5": "hsl(var(--chart-5))",
-        },
+        background: modus("base-page"),
+        foreground: modus("base-content"),
+        card: { DEFAULT: modus("base-page"), foreground: modus("base-content") },
+        popover: { DEFAULT: modus("base-page"), foreground: modus("base-content") },
+        primary: { DEFAULT: modus("primary"), foreground: modus("primary-content") },
+        secondary: { DEFAULT: modus("base-100"), foreground: modus("base-content") },
+        muted: { DEFAULT: modus("base-100"), foreground: modus("base-content-low-contrast") },
+        accent: { DEFAULT: modus("base-100"), foreground: modus("base-content") },
+        destructive: { DEFAULT: modus("error"), foreground: modus("error-content") },
+        border: modus("base-200"),
+        // a base-300 some no tema escuro; esta acompanha o texto nos dois temas
+        input: "color-mix(in srgb, var(--modus-wc-color-base-content) 35%, transparent)",
+        ring: modus("primary"),
+      },
+      fontFamily: {
+        titulos: ["var(--fonte-titulos)", "sans-serif"],
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        lg: "0.5rem",
+        md: "calc(0.5rem - 2px)",
+        sm: "calc(0.5rem - 4px)",
       },
     },
   },
