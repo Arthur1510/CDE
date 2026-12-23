@@ -1,18 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ErroConflito, ErroNaoEncontrado, ErroPermissao, ErroValidacao } from "@/dominio/compartilhado/erros";
-import { criarMundoFalso } from "@/testes/fakes";
+import { criarMundoFalso, enviarDocumento, enviarRevisao } from "@/testes/fakes";
 import { adicionarMembroEquipe, criarEquipe, excluirEquipe } from "../equipe/casos-de-uso";
 import { criarPapel } from "../permissao/casos-de-uso";
 import { criarProjeto, definirMembro } from "../projeto/casos-de-uso";
 import {
   avancarEstado,
+  concluirEnvio,
   criarPasta,
-  enviarDocumento,
-  enviarRevisao,
+  descartarEnvio,
   excluirPasta,
-  lerArquivoDaRevisao,
+  linkDaRevisao,
   navegarDocumentos,
   obterDocumento,
+  prepararEnvio,
   renomearPasta,
   resumoDocumentos,
 } from "./casos-de-uso";
@@ -55,6 +56,12 @@ beforeEach(async () => {
 });
 
 const como = (id: string) => mundo.entrarComo(id);
+/** O conteúdo que o link temporário de uma revisão entrega. */
+const lido = async (documentoId: string, numero: number) => {
+  const { url } = await linkDaRevisao(mundo.deps, documentoId, numero, false);
+  const caminho = new URL(url, "http://cde").searchParams.get("caminho")!;
+  return new TextDecoder().decode((await mundo.arquivos.ler(caminho))!);
+};
 const nomesNaRaiz = async () => (await navegarDocumentos(mundo.deps, projetoId, null)).documentos.map((d) => d.nome);
 
 describe("pastas", () => {
@@ -87,7 +94,7 @@ describe("pastas", () => {
     const pasta = await criarPasta(mundo.deps, projetoId, { paiId: null, nome: "Plantas" });
     await renomearPasta(mundo.deps, projetoId, pasta.id, { nome: "Pranchas" });
     como("beto");
-    await enviarDocumento(mundo.deps, projetoId, { pastaId: pasta.id, equipeId: arqId, arquivo: arquivo("a.pdf") });
+    await enviarDocumento(mundo, projetoId, { pastaId: pasta.id, equipeId: arqId, arquivo: arquivo("a.pdf") });
     como("ana");
     await expect(excluirPasta(mundo.deps, projetoId, pasta.id)).rejects.toThrow(ErroConflito);
 
@@ -106,7 +113,7 @@ describe("pastas", () => {
 describe("envio de documentos", () => {
   it("o documento nasce Em progresso, na revisão 1, com o nome do arquivo sem extensão", async () => {
     como("beto");
-    const doc = await enviarDocumento(mundo.deps, projetoId, {
+    const doc = await enviarDocumento(mundo, projetoId, {
       pastaId: null,
       equipeId: arqId,
       arquivo: arquivo("C:\\fakepath\\planta-baixa.pdf"),
@@ -121,15 +128,15 @@ describe("envio de documentos", () => {
   it("só envia quem tem documento.enviar e é da equipe escolhida", async () => {
     como("beto");
     await expect(
-      enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: estId, arquivo: arquivo("a.pdf") }),
+      enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: estId, arquivo: arquivo("a.pdf") }),
     ).rejects.toThrow(ErroPermissao);
     como("elisa"); // leitora
     await expect(
-      enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") }),
+      enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") }),
     ).rejects.toThrow(ErroPermissao);
     como("ana"); // administradora, mas fora das equipes
     await expect(
-      enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") }),
+      enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") }),
     ).rejects.toThrow("equipe originadora");
     expect(mundo.arquivos.caminhos()).toHaveLength(0);
   });
@@ -137,27 +144,88 @@ describe("envio de documentos", () => {
   it("recusa arquivo vazio e nome repetido na pasta (aí o certo é revisão)", async () => {
     como("beto");
     await expect(
-      enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf", "") }),
+      enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf", "") }),
     ).rejects.toThrow(ErroValidacao);
-    await enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("Planta.pdf") });
+    await enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("Planta.pdf") });
     await expect(
-      enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("planta.PDF") }),
+      enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("planta.PDF") }),
     ).rejects.toThrow("nova revisão");
     expect(mundo.arquivos.caminhos()).toHaveLength(1);
   });
 
   it("equipe com documentos não pode ser excluída", async () => {
     como("beto");
-    await enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") });
+    await enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") });
     como("ana");
     await expect(excluirEquipe(mundo.deps, projetoId, arqId)).rejects.toThrow(ErroConflito);
+  });
+});
+
+describe("envio direto, passo a passo", () => {
+  const MB = 1024 * 1024;
+  const alvo = () => ({ tipo: "documento" as const, pastaId: null, equipeId: arqId });
+  const guardar = (caminho: string, texto = "gz") => mundo.arquivos.salvar(caminho, new TextEncoder().encode(texto), "");
+  beforeEach(() => como("beto"));
+
+  it("IFC compactado: guarda o tamanho original e baixa como .gz", async () => {
+    const modelo = { nome: "modelo.ifc", tamanho: 153 * MB };
+    const { caminho } = await prepararEnvio(mundo.deps, projetoId, alvo(), modelo);
+    await guardar(caminho);
+    const doc = await concluirEnvio(mundo.deps, projetoId, alvo(), { ...modelo, caminho, compactado: true });
+    expect(doc.revisoes[0]).toMatchObject({ tamanho: 153 * MB, compactado: true });
+    const link = await linkDaRevisao(mundo.deps, doc.id, 1, false);
+    expect(link).toMatchObject({ compactado: true, nomeArquivo: "modelo.ifc" });
+    expect(link.url).toContain("baixarComo=modelo.ifc.gz");
+  });
+
+  it("só o IFC pode passar de 50 MB, até 500 MB", async () => {
+    const preparar = (nome: string, tamanho: number) => prepararEnvio(mundo.deps, projetoId, alvo(), { nome, tamanho });
+    await expect(preparar("planta.pdf", 51 * MB)).rejects.toThrow("50 MB");
+    await expect(preparar("modelo.ifc", 501 * MB)).rejects.toThrow("500 MB");
+    await expect(preparar("modelo.ifc", 499 * MB)).resolves.toBeDefined();
+  });
+
+  it("se o arquivo não chegou, nenhum documento é criado", async () => {
+    const a = { nome: "a.pdf", tamanho: 10 };
+    const { caminho } = await prepararEnvio(mundo.deps, projetoId, alvo(), a);
+    await expect(concluirEnvio(mundo.deps, projetoId, alvo(), { ...a, caminho, compactado: false })).rejects.toThrow("não chegou");
+    expect(await nomesNaRaiz()).toEqual([]);
+  });
+
+  it("confere as regras de novo ao concluir, e apaga o arquivo recusado", async () => {
+    const a = { nome: "a.pdf", tamanho: 2 };
+    const { caminho } = await prepararEnvio(mundo.deps, projetoId, alvo(), a);
+    await guardar(caminho);
+    como("elisa");
+    await expect(concluirEnvio(mundo.deps, projetoId, alvo(), { ...a, caminho, compactado: false })).rejects.toThrow(ErroPermissao);
+    expect(mundo.arquivos.caminhos()).toHaveLength(0);
+  });
+
+  it("recusa caminho de fora do projeto, e não apaga arquivo em uso", async () => {
+    const doc = await enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") });
+    const [emUso] = mundo.arquivos.caminhos();
+    await expect(descartarEnvio(mundo.deps, projetoId, emUso)).rejects.toThrow(ErroConflito);
+    await expect(
+      concluirEnvio(mundo.deps, projetoId, alvo(), { nome: "b.pdf", tamanho: 1, caminho: emUso, compactado: false }),
+    ).rejects.toThrow(ErroConflito);
+    for (const caminho of ["outro/" + crypto.randomUUID(), `${projetoId}/../x`, `${projetoId}/planta.pdf`]) {
+      await expect(descartarEnvio(mundo.deps, projetoId, caminho)).rejects.toThrow(ErroValidacao);
+    }
+    expect(await lido(doc.id, 1)).toBe("conteúdo");
+  });
+
+  it("descarta um envio cancelado", async () => {
+    const { caminho } = await prepararEnvio(mundo.deps, projetoId, alvo(), { nome: "a.pdf", tamanho: 1 });
+    await guardar(caminho);
+    await descartarEnvio(mundo.deps, projetoId, caminho);
+    expect(mundo.arquivos.caminhos()).toHaveLength(0);
   });
 });
 
 describe("visibilidade (ISO 19650)", () => {
   beforeEach(async () => {
     como("beto");
-    await enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("planta.pdf") });
+    await enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("planta.pdf") });
   });
 
   it("Em progresso: só a equipe originadora e quem tem documento.ver_wip_outras_equipes veem", async () => {
@@ -176,9 +244,9 @@ describe("visibilidade (ISO 19650)", () => {
     const [doc] = (await navegarDocumentos(mundo.deps, projetoId, null)).documentos;
     como("carla");
     await expect(obterDocumento(mundo.deps, projetoId, doc.id)).rejects.toThrow(ErroNaoEncontrado);
-    await expect(lerArquivoDaRevisao(mundo.deps, doc.id, 1)).rejects.toThrow(ErroNaoEncontrado);
+    await expect(linkDaRevisao(mundo.deps, doc.id, 1, false)).rejects.toThrow(ErroNaoEncontrado);
     como("fora"); // nem é do projeto
-    await expect(lerArquivoDaRevisao(mundo.deps, doc.id, 1)).rejects.toThrow(ErroNaoEncontrado);
+    await expect(linkDaRevisao(mundo.deps, doc.id, 1, false)).rejects.toThrow(ErroNaoEncontrado);
   });
 
   it("depois de compartilhado, todos do projeto veem e baixam", async () => {
@@ -187,9 +255,7 @@ describe("visibilidade (ISO 19650)", () => {
     await avancarEstado(mundo.deps, projetoId, doc.id);
     como("elisa");
     expect(await nomesNaRaiz()).toEqual(["planta"]);
-    const baixado = await lerArquivoDaRevisao(mundo.deps, doc.id, 1);
-    expect(new TextDecoder().decode(baixado.conteudo)).toBe("conteúdo");
-    expect(baixado.tipoMime).toBe("application/pdf");
+    expect(await lido(doc.id, 1)).toBe("conteúdo");
   });
 });
 
@@ -197,7 +263,7 @@ describe("estados e revisões", () => {
   let docId: string;
   beforeEach(async () => {
     como("beto");
-    docId = (await enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("modelo.ifc", "v1") })).id;
+    docId = (await enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("modelo.ifc", "v1") })).id;
   });
 
   it("Em progresso → Compartilhado (equipe com documento.compartilhar) → Publicado (documento.publicar)", async () => {
@@ -224,8 +290,8 @@ describe("estados e revisões", () => {
   it("revisão nova: mesmo tipo de arquivo, número seguinte, e o documento volta para Em progresso", async () => {
     como("beto");
     await avancarEstado(mundo.deps, projetoId, docId);
-    await expect(enviarRevisao(mundo.deps, projetoId, docId, arquivo("modelo.pdf"))).rejects.toThrow(".ifc");
-    const r2 = await enviarRevisao(mundo.deps, projetoId, docId, arquivo("modelo-v2.ifc", "v2"));
+    await expect(enviarRevisao(mundo, projetoId, docId, arquivo("modelo.pdf"))).rejects.toThrow(".ifc");
+    const r2 = await enviarRevisao(mundo, projetoId, docId, arquivo("modelo-v2.ifc", "v2"));
     expect(r2.numero).toBe(2);
 
     const tela = await obterDocumento(mundo.deps, projetoId, docId);
@@ -235,7 +301,7 @@ describe("estados e revisões", () => {
     // a revisão antiga continua acessível
     const antiga = await obterDocumento(mundo.deps, projetoId, docId, 1);
     expect(antiga.ehRevisaoAtual).toBe(false);
-    expect(new TextDecoder().decode((await lerArquivoDaRevisao(mundo.deps, docId, 1)).conteudo)).toBe("v1");
+    expect(await lido(docId, 1)).toBe("v1");
     await expect(obterDocumento(mundo.deps, projetoId, docId, 9)).rejects.toThrow(ErroNaoEncontrado);
   });
 
@@ -243,15 +309,15 @@ describe("estados e revisões", () => {
     como("beto");
     await avancarEstado(mundo.deps, projetoId, docId);
     como("carla");
-    await expect(enviarRevisao(mundo.deps, projetoId, docId, arquivo("modelo.ifc"))).rejects.toThrow(ErroPermissao);
+    await expect(enviarRevisao(mundo, projetoId, docId, arquivo("modelo.ifc"))).rejects.toThrow(ErroPermissao);
   });
 });
 
 describe("resumo do projeto", () => {
   it("conta por estado só o que vejo, e lista o que espera pela minha ação", async () => {
     como("beto");
-    const a = await enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") });
-    await enviarDocumento(mundo.deps, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("b.pdf") });
+    const a = await enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") });
+    await enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("b.pdf") });
     await avancarEstado(mundo.deps, projetoId, a.id);
 
     const doBeto = await resumoDocumentos(mundo.deps, projetoId);

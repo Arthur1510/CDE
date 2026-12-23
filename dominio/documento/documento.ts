@@ -27,7 +27,10 @@ export type Revisao = {
   numero: number;
   nomeArquivo: string;
   tipoMime: string;
+  /** Tamanho do arquivo original, em bytes. */
   tamanho: number;
+  /** Guardado com gzip: quem baixa precisa descompactar. */
+  compactado: boolean;
   /** Onde o arquivo está no armazenamento (a infraestrutura decide o formato). */
   caminho: string;
   enviadoPor: Pessoa;
@@ -53,6 +56,9 @@ export type DadosRevisao = {
   nomeArquivo: string;
   tipoMime: string;
   tamanho: number;
+  compactado: boolean;
+  /** Espaço ocupado no armazenamento (igual a tamanho, se não compactado). */
+  tamanhoGuardado: number;
   caminho: string;
   enviadoPorId: string;
 };
@@ -68,8 +74,21 @@ export function rotuloRevisao(numero: number): string {
 
 // ARQUIVOS -------------------------------------------------------------
 
-/** 50 MB: o limite do corpo das Server Actions (next.config.ts) tem de ser maior. */
-export const TAMANHO_MAXIMO_ARQUIVO = 50 * 1024 * 1024;
+const MB = 1024 * 1024;
+
+/** O que pode ser GUARDADO: o limite por arquivo do plano gratuito do Supabase. */
+export const TAMANHO_MAXIMO_ARQUIVO = 50 * MB;
+
+/**
+ * O que pode ser ESCOLHIDO, quando o arquivo é compactado antes do envio.
+ * O limite existe porque o navegador compacta e descompacta na memória.
+ */
+export const TAMANHO_MAXIMO_COMPACTAVEL = 500 * MB;
+
+/** IFC é texto e encolhe várias vezes. PDF, imagens e DWG já vêm compactados. */
+export function deveCompactar(nomeArquivo: string): boolean {
+  return extensao(nomeArquivo) === "ifc";
+}
 
 /** Como o arquivo pode ser aberto no navegador. */
 export type FormatoArquivo = "pdf" | "imagem" | "ifc" | "outro";
@@ -124,11 +143,41 @@ export function validarArquivo(arquivo: { nome: string; tamanho: number }): stri
   const nome = arquivo.nome.split(/[\\/]/).pop()!.trim();
   if (!nome) throw new ErroValidacao("Escolha um arquivo.");
   if (nome.length > 160) throw new ErroValidacao("O nome do arquivo pode ter no máximo 160 caracteres.");
+  if (!Number.isSafeInteger(arquivo.tamanho) || arquivo.tamanho < 0) throw new ErroValidacao("Arquivo inválido.");
   if (arquivo.tamanho === 0) throw new ErroValidacao("O arquivo está vazio.");
-  if (arquivo.tamanho > TAMANHO_MAXIMO_ARQUIVO) {
-    throw new ErroValidacao(`O arquivo passa do limite de ${TAMANHO_MAXIMO_ARQUIVO / 1024 / 1024} MB.`);
+  const limite = deveCompactar(nome) ? TAMANHO_MAXIMO_COMPACTAVEL : TAMANHO_MAXIMO_ARQUIVO;
+  if (arquivo.tamanho > limite) {
+    throw new ErroValidacao(`O arquivo passa do limite de ${limite / MB} MB.`);
   }
   return nome;
+}
+
+/** Segunda checagem, com o tamanho do que vai para o armazenamento. */
+export function validarTamanhoGuardado(tamanho: number, compactado: boolean): void {
+  if (tamanho === 0) throw new ErroValidacao("O arquivo chegou vazio. Envie de novo.");
+  if (tamanho > TAMANHO_MAXIMO_ARQUIVO) {
+    throw new ErroValidacao(
+      compactado
+        ? `Mesmo compactado, o arquivo passa do limite de ${TAMANHO_MAXIMO_ARQUIVO / MB} MB.`
+        : `O arquivo passa do limite de ${TAMANHO_MAXIMO_ARQUIVO / MB} MB.`,
+    );
+  }
+}
+
+/**
+ * Onde o arquivo fica no armazenamento: <projeto>/<código aleatório>.<ext>.
+ * O nome original fica no banco; aqui, nada de acentos nem espaços.
+ */
+export function novoCaminho(projetoId: string, nomeArquivo: string): string {
+  // só letras e números: a extensão vem do nome que a pessoa escolheu
+  const ext = extensao(nomeArquivo).replace(/[^a-z0-9]/g, "");
+  return `${projetoId}/${crypto.randomUUID()}${ext ? `.${ext}` : ""}`;
+}
+
+/** O caminho volta pelo navegador depois do envio: confere que é um dos nossos. */
+export function caminhoValido(projetoId: string, caminho: string): boolean {
+  const prefixo = `${projetoId}/`;
+  return caminho.startsWith(prefixo) && /^[0-9a-f-]{36}(\.[a-z0-9]+)?$/.test(caminho.slice(prefixo.length));
 }
 
 /** O nome do documento nasce do arquivo, sem a extensão: "planta-baixa.pdf" → "planta-baixa". */
