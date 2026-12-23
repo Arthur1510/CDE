@@ -28,12 +28,14 @@ export type Database = {
           name: string;
           created_by: string;
           created_at: string;
+          suspended_at: string | null;
           brand_name: string | null;
           brand_color: string | null;
           brand_logo_path: string | null;
           brand_logo_type: string | null;
         };
-        Insert: { id?: string; name: string; created_by?: string; created_at?: string };
+        // só pela função create_organization (migration 0005)
+        Insert: Record<string, never>;
         Update: {
           name?: string;
           brand_name?: string | null;
@@ -42,6 +44,18 @@ export type Database = {
           brand_logo_type?: string | null;
         };
         Relationships: [Fk<"organizations_created_by_fkey", "created_by", "profiles">];
+      };
+      organization_invitations: {
+        Row: {
+          id: string;
+          organization_id: string;
+          email: string;
+          role: Database["public"]["Enums"]["org_role"];
+          created_at: string;
+        };
+        Insert: Record<string, never>;
+        Update: Record<string, never>;
+        Relationships: [Fk<"organization_invitations_organization_id_fkey", "organization_id", "organizations">];
       };
       organization_members: {
         Row: {
@@ -215,8 +229,24 @@ export type Database = {
       };
       add_org_member_by_email: {
         Args: { p_org: string; p_email: string; p_role: Database["public"]["Enums"]["org_role"] };
-        Returns: undefined;
+        Returns: string;
       };
+      is_platform_admin: { Args: Record<string, never>; Returns: boolean };
+      list_platform_organizations: {
+        Args: Record<string, never>;
+        Returns: {
+          id: string;
+          name: string;
+          created_at: string;
+          suspended_at: string | null;
+          member_count: number;
+          admin_emails: string[];
+          invited_admin_emails: string[];
+        }[];
+      };
+      create_organization: { Args: { p_name: string; p_admin_email: string }; Returns: string };
+      set_first_org_admin: { Args: { p_org: string; p_email: string }; Returns: undefined };
+      set_organization_suspended: { Args: { p_org: string; p_suspended: boolean }; Returns: undefined };
       save_role: {
         Args: {
           p_org: string;

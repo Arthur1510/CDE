@@ -13,7 +13,7 @@ export type ContextoNavegacao = {
 
 async function minhaOrganizacao(deps: Deps, organizacaoId: string) {
   const usuarioId = await exigirUsuario(deps.sessao);
-  const org = (await deps.organizacoes.listarDoUsuario(usuarioId)).find((o) => o.id === organizacaoId);
+  const org = (await deps.organizacoes.listarDoUsuario(usuarioId)).find((o) => o.id === organizacaoId && !o.suspensa);
   return org ? { id: org.id, nome: org.nome } : null;
 }
 

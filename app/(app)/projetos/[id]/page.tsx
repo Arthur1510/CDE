@@ -151,7 +151,7 @@ async function Projeto({ params }: Props) {
               className="flex flex-wrap items-end gap-3"
             >
               <div className="grid gap-1.5 flex-1 min-w-56">
-                <Label htmlFor="email">E-mail (a pessoa já precisa ter conta)</Label>
+                <Label htmlFor="email">E-mail (sem conta? Peça o convite a um administrador da organização)</Label>
                 <Input id="email" name="email" type="email" required />
               </div>
               <div className="grid gap-1.5">

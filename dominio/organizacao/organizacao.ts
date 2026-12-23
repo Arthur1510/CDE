@@ -15,11 +15,15 @@ export function ehPapelOrganizacao(valor: string): valor is PapelOrganizacao {
   return (PAPEIS_ORGANIZACAO as readonly string[]).includes(valor);
 }
 
-export type Organizacao = { id: string; nome: string };
+/** suspensa: a Central tirou o acesso. Nada foi apagado, e volta ao reativar. */
+export type Organizacao = { id: string; nome: string; suspensa: boolean };
 
 export type OrganizacaoComPapel = Organizacao & { meuPapel: PapelOrganizacao };
 
 export type MembroOrganizacao = Pessoa & { papel: PapelOrganizacao };
+
+/** Alguém convidado que ainda não criou (e confirmou) a conta. */
+export type Convite = { id: string; email: string; papel: PapelOrganizacao };
 
 export function validarNomeOrganizacao(bruto: string): string {
   const nome = bruto.trim();

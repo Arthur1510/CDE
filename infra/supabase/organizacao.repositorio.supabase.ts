@@ -12,13 +12,14 @@ export function criarOrganizacaoRepositorioSupabase(db: Db): OrganizacaoReposito
     async listarDoUsuario(usuarioId) {
       const { data, error } = await db
         .from("organization_members")
-        .select("role, organization:organizations(id, name)")
+        .select("role, organization:organizations(id, name, suspended_at)")
         .eq("user_id", usuarioId)
         .order("added_at");
       if (error) throw traduzirErro(error);
       return data.map((linha) => ({
         id: linha.organization.id,
         nome: linha.organization.name,
+        suspensa: linha.organization.suspended_at !== null,
         meuPapel: linha.role,
       }));
     },
@@ -26,21 +27,11 @@ export function criarOrganizacaoRepositorioSupabase(db: Db): OrganizacaoReposito
     async buscarPorId(id) {
       const { data, error } = await db
         .from("organizations")
-        .select("id, name")
+        .select("id, name, suspended_at")
         .eq("id", id)
         .maybeSingle();
       if (error) throw traduzirErro(error);
-      return data ? { id: data.id, nome: data.name } : null;
-    },
-
-    async criar(nome) {
-      const { data, error } = await db
-        .from("organizations")
-        .insert({ name: nome })
-        .select("id, name")
-        .single();
-      if (error) throw traduzirErro(error);
-      return { id: data.id, nome: data.name };
+      return data ? { id: data.id, nome: data.name, suspensa: data.suspended_at !== null } : null;
     },
 
     async listarMembros(organizacaoId) {
@@ -66,6 +57,27 @@ export function criarOrganizacaoRepositorioSupabase(db: Db): OrganizacaoReposito
         p_email: email,
         p_role: papel,
       });
+      if (error) throw traduzirErro(error);
+    },
+
+    async listarConvites(organizacaoId) {
+      const { data, error } = await db
+        .from("organization_invitations")
+        .select("id, email, role")
+        .eq("organization_id", organizacaoId)
+        .order("created_at");
+      if (error) throw traduzirErro(error);
+      return data.map((linha) => ({ id: linha.id, email: linha.email, papel: linha.role }));
+    },
+
+    async cancelarConvite(organizacaoId, conviteId) {
+      // Sem conferir as linhas afetadas: se a pessoa acabou de aceitar, o
+      // convite já não existe, e a tela recarregada mostra isso.
+      const { error } = await db
+        .from("organization_invitations")
+        .delete()
+        .eq("organization_id", organizacaoId)
+        .eq("id", conviteId);
       if (error) throw traduzirErro(error);
     },
 

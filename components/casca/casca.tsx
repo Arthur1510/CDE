@@ -18,7 +18,7 @@ import {
 } from "@trimble-oss/moduswebcomponents-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, Suspense, use, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LogoMarca } from "@/components/logo-marca";
 import { MARCA_PADRAO } from "@/config/marca";
 import { BotaoTema } from "./botao-tema";
@@ -137,7 +137,15 @@ function Estrutura({ usuario, children }: Props) {
 
       <nav ref={menuRef} className="casca-menu" aria-label="Menu principal" inert={montado && gavetaFechada}>
         {montado && (
-          <MenuLateral menuFixo={menuFixo} aberto={aberto} aoMudar={setAberto} fecharGaveta={fecharGaveta} />
+          <Suspense>
+            <MenuLateral
+              usuario={usuario}
+              menuFixo={menuFixo}
+              aberto={aberto}
+              aoMudar={setAberto}
+              fecharGaveta={fecharGaveta}
+            />
+          </Suspense>
         )}
       </nav>
 
@@ -154,11 +162,13 @@ function Estrutura({ usuario, children }: Props) {
  * no navegador, senão impediria o Next de preparar a moldura com antecedência.
  */
 function MenuLateral({
+  usuario,
   menuFixo,
   aberto,
   aoMudar,
   fecharGaveta,
 }: {
+  usuario: Props["usuario"];
   menuFixo: boolean;
   aberto: boolean;
   aoMudar: (aberto: boolean) => void;
@@ -167,13 +177,14 @@ function MenuLateral({
   const router = useRouter();
   const caminho = usePathname();
   const contexto = useContextoNavegacao();
+  const central = use(usuario)?.central ?? false;
 
   // Trocar de página fecha a gaveta (também com o botão "voltar" do navegador).
   useEffect(() => fecharGaveta(), [caminho, fecharGaveta]);
 
   // O Modus move os itens para dentro da própria lista, e o React se perde ao
   // tirar ou pôr um só. Com a chave, o menu inteiro é refeito quando muda.
-  const chaveDoMenu = [menuFixo ? "fixo" : "gaveta", contexto.organizacao?.id, contexto.projeto?.id].join("|");
+  const chaveDoMenu = [menuFixo ? "fixo" : "gaveta", central, contexto.organizacao?.id, contexto.projeto?.id].join("|");
 
   return (
     <ModusWcSideNavigation
@@ -185,7 +196,7 @@ function MenuLateral({
       onExpandedChange={(e) => aoMudar(Boolean(e.detail))}
     >
       <ModusWcMenu size="md" customClass="w-full">
-        {secoesDoMenu(contexto).map((secao) => (
+        {secoesDoMenu(contexto, central).map((secao) => (
           <Fragment key={secao.titulo ?? "inicio"}>
             {secao.titulo && (
               <li className="casca-secao" title={secao.titulo}>

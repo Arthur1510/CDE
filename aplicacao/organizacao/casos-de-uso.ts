@@ -7,7 +7,6 @@ import {
   garantirQueRestaAdminOrganizacao,
   podeAdministrarOrganizacao,
   podeCriarProjeto,
-  validarNomeOrganizacao,
 } from "@/dominio/organizacao/organizacao";
 import { contextoNaOrganizacao, exigirUsuario, type Deps } from "../dependencias";
 
@@ -16,26 +15,24 @@ export async function listarMinhasOrganizacoes(deps: Deps) {
   return deps.organizacoes.listarDoUsuario(usuarioId);
 }
 
-export async function criarOrganizacao(deps: Deps, entrada: { nome: string }) {
-  await exigirUsuario(deps.sessao);
-  return deps.organizacoes.criar(validarNomeOrganizacao(entrada.nome));
-}
-
 export async function obterOrganizacao(deps: Deps, organizacaoId: string) {
   const { usuarioId, membros, meuPapel } = await contextoNaOrganizacao(deps, organizacaoId);
-  const [organizacao, projetos] = await Promise.all([
+  const possoAdministrar = podeAdministrarOrganizacao(meuPapel);
+  const [organizacao, projetos, convites] = await Promise.all([
     deps.organizacoes.buscarPorId(organizacaoId),
     deps.projetos.listarDoUsuario(organizacaoId, usuarioId),
+    possoAdministrar ? deps.organizacoes.listarConvites(organizacaoId) : [],
   ]);
   if (!organizacao) throw new ErroNaoEncontrado("Organização não encontrada.");
 
   return {
     organizacao,
     membros,
+    convites,
     projetos,
     usuarioId,
     meuPapel,
-    possoAdministrar: podeAdministrarOrganizacao(meuPapel),
+    possoAdministrar,
     possoCriarProjeto: podeCriarProjeto(meuPapel),
   };
 }
@@ -56,6 +53,14 @@ export async function definirMembroOrganizacao(
   if (existente) garantirQueRestaAdminOrganizacao(membros, existente.usuarioId, entrada.papel);
 
   await deps.organizacoes.definirMembroPorEmail(organizacaoId, email, entrada.papel);
+}
+
+export async function cancelarConvite(deps: Deps, organizacaoId: string, conviteId: string) {
+  const { meuPapel } = await contextoNaOrganizacao(deps, organizacaoId);
+  if (!podeAdministrarOrganizacao(meuPapel)) {
+    throw new ErroPermissao("Apenas administradores podem cancelar convites.");
+  }
+  await deps.organizacoes.cancelarConvite(organizacaoId, conviteId);
 }
 
 export async function removerMembroOrganizacao(

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  cancelarConviteAction,
   criarProjetoAction,
   definirMembroOrganizacaoAction,
   removerMembroOrganizacaoAction,
@@ -39,7 +40,7 @@ async function carregar(id: string) {
 
 async function Organizacao({ params }: Props) {
   const { id } = await params;
-  const { organizacao, membros, projetos, usuarioId, meuPapel, possoAdministrar, possoCriarProjeto } =
+  const { organizacao, membros, convites, projetos, usuarioId, meuPapel, possoAdministrar, possoCriarProjeto } =
     await carregar(id);
 
   return (
@@ -155,15 +156,43 @@ async function Organizacao({ params }: Props) {
           ))}
         </ul>
 
+        {convites.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className="font-medium text-sm">Convites pendentes</h3>
+            <p className="text-sm text-muted-foreground">
+              O CDE ainda não envia o convite: avise cada pessoa para criar a conta com este mesmo
+              e-mail. Ela entra na organização ao confirmar o cadastro.
+            </p>
+            <ul className="divide-y border rounded-lg">
+              {convites.map((convite) => (
+                <li key={convite.id} className="flex items-center justify-between gap-3 p-3">
+                  <p className="text-sm font-medium break-all">{convite.email}</p>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="outline">{convite.papel}</Badge>
+                    <FormAcao
+                      action={cancelarConviteAction.bind(null, organizacao.id, convite.id)}
+                      className="flex flex-col items-end"
+                    >
+                      <Button type="submit" variant="ghost" size="sm" aria-label={`Cancelar convite de ${convite.email}`}>
+                        Cancelar
+                      </Button>
+                    </FormAcao>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {possoAdministrar && (
           <div className="border rounded-lg p-5 flex flex-col gap-3">
-            <h3 className="font-medium text-sm">Adicionar ou alterar papel na organização</h3>
+            <h3 className="font-medium text-sm">Convidar ou alterar papel na organização</h3>
             <FormAcao
               action={definirMembroOrganizacaoAction.bind(null, organizacao.id)}
               className="flex flex-wrap items-end gap-3"
             >
               <div className="grid gap-1.5 flex-1 min-w-56">
-                <Label htmlFor="email">E-mail (a pessoa já precisa ter conta)</Label>
+                <Label htmlFor="email">E-mail (quem não tem conta fica com o convite pendente)</Label>
                 <Input id="email" name="email" type="email" required />
               </div>
               <div className="grid gap-1.5">

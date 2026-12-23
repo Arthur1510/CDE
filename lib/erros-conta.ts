@@ -16,9 +16,14 @@ const MENSAGENS: Record<string, string> = {
 };
 
 export function mensagemDeErroDaConta(erro: unknown): string {
-  const { code, name } = (erro ?? {}) as { code?: string; name?: string };
+  const { code, name, message } = (erro ?? {}) as { code?: string; name?: string; message?: string };
   if (code && MENSAGENS[code]) return MENSAGENS[code];
   if (name === "AuthSessionMissingError") return MENSAGENS.session_not_found;
+  // O banco recusou o cadastro (trigger require_invitation, migration 0005). O
+  // Supabase não repassa o motivo: só este texto, com um código genérico.
+  if (message?.includes("Database error saving new user")) {
+    return "Este e-mail não tem convite. Confira se digitou o mesmo e-mail convidado ou fale com o administrador da sua organização.";
+  }
   console.error(erro);
   return "Não foi possível concluir. Confira sua conexão e tente de novo.";
 }

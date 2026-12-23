@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  criarOrganizacao,
+  cancelarConvite,
   definirMembroOrganizacao,
   removerMembroOrganizacao,
 } from "@/aplicacao/organizacao/casos-de-uso";
@@ -13,21 +13,6 @@ import { criarPapel, editarPapel, excluirPapel } from "@/aplicacao/permissao/cas
 import { criarProjeto } from "@/aplicacao/projeto/casos-de-uso";
 import { deps } from "@/infra/container";
 import { campo, erroParaEstado, lista, type EstadoForm } from "@/lib/form";
-
-export async function criarOrganizacaoAction(
-  _estado: EstadoForm,
-  formData: FormData,
-): Promise<EstadoForm> {
-  let id: string;
-  try {
-    ({ id } = await criarOrganizacao(await deps(), { nome: campo(formData, "nome") }));
-  } catch (erro) {
-    return erroParaEstado(erro);
-  }
-  revalidatePath("/organizacoes");
-  // redirect() funciona lançando uma exceção especial: fica FORA do try/catch
-  redirect(`/organizacoes/${id}`);
-}
 
 export async function criarProjetoAction(
   organizacaoId: string,
@@ -45,6 +30,7 @@ export async function criarProjetoAction(
     return erroParaEstado(erro);
   }
   revalidatePath(`/organizacoes/${organizacaoId}`);
+  // redirect() funciona lançando uma exceção especial: fica FORA do try/catch
   redirect(`/projetos/${id}`);
 }
 
@@ -58,6 +44,19 @@ export async function definirMembroOrganizacaoAction(
       email: campo(formData, "email"),
       papel: campo(formData, "papel"),
     });
+  } catch (erro) {
+    return erroParaEstado(erro);
+  }
+  revalidatePath(`/organizacoes/${organizacaoId}`);
+  return { erro: null };
+}
+
+export async function cancelarConviteAction(
+  organizacaoId: string,
+  conviteId: string,
+): Promise<EstadoForm> {
+  try {
+    await cancelarConvite(await deps(), organizacaoId, conviteId);
   } catch (erro) {
     return erroParaEstado(erro);
   }
