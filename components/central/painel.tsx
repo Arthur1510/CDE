@@ -3,7 +3,6 @@
 // CENTRAL DE ACESSO: organizações da instalação e quem administra cada uma.
 // Não há link para dentro das organizações: a Central não vê o conteúdo delas.
 
-import { defineCustomElement as registrarSelo } from "@trimble-oss/moduswebcomponents/components/modus-wc-badge.js";
 import {
   ModusWcAlert,
   ModusWcButton,
@@ -20,13 +19,15 @@ import {
   definirSuspensaoAction,
 } from "@/app/(app)/central/actions";
 import { useMontado } from "@/components/casca/navegador";
+import { abrirDialogo, Dialogo } from "@/components/dialogo";
+import { lerCampo, valorDe } from "@/components/modus/campos";
+import { celulaBotao, celulaSelo } from "@/components/modus/celulas";
 import {
   podeDefinirPrimeiroAdmin,
   situacaoDaOrganizacao,
   type OrganizacaoNaCentral,
   type SituacaoOrganizacao,
 } from "@/dominio/central/central";
-import { abrirDialogo, Dialogo } from "./dialogo";
 
 const NOVA = "dialogo-nova-organizacao";
 const ADMIN = "dialogo-administrador";
@@ -38,28 +39,13 @@ const SITUACAO: Record<SituacaoOrganizacao, { rotulo: string; cor: "success" | "
   suspensa: { rotulo: "Suspensa", cor: "danger" },
 };
 
-// As células da tabela são elementos do DOM, não React (é a API do Modus).
 function selo(org: OrganizacaoNaCentral) {
   const { rotulo, cor } = SITUACAO[situacaoDaOrganizacao(org)];
-  // Os componentes usados em JSX se registram sozinhos; este só existe aqui.
-  registrarSelo();
-  const el = document.createElement("modus-wc-badge");
-  el.color = cor;
-  el.size = "sm";
-  el.textContent = rotulo;
-  return el;
+  return celulaSelo(rotulo, cor);
 }
 
-function botaoDaLinha(rotulo: string, org: OrganizacaoNaCentral, aoClicar: () => void) {
-  const el = document.createElement("modus-wc-button");
-  el.size = "sm";
-  el.color = "tertiary";
-  el.variant = "outlined";
-  el.setAttribute("aria-label", `${rotulo}: ${org.nome}`);
-  el.textContent = rotulo;
-  el.addEventListener("buttonClick", aoClicar);
-  return el;
-}
+const botaoDaLinha = (rotulo: string, org: OrganizacaoNaCentral, aoClicar: () => void) =>
+  celulaBotao(rotulo, org.nome, aoClicar);
 
 function administrador(org: OrganizacaoNaCentral) {
   const el = document.createElement("span");
@@ -70,13 +56,6 @@ function administrador(org: OrganizacaoNaCentral) {
       : "Nenhum";
   return el;
 }
-
-/**
- * O valor na hora de enviar vem do próprio campo: o Modus avisa a mudança com
- * um pequeno atraso, e quem digita e aperta Enter perderia as últimas letras.
- */
-const lerCampo = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
-const valorDe = (e: CustomEvent<InputEvent>) => (e.detail.target as HTMLInputElement).value;
 
 export function PainelCentral({ organizacoes }: { organizacoes: OrganizacaoNaCentral[] }) {
   const montado = useMontado();

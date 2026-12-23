@@ -39,12 +39,8 @@ describe("semente do modo mock", () => {
 
     // Documentos: cada um vê o que a ISO 19650 permite
     const nomesVistos = async (usuario: string) => {
-      const raiz = await navegarDocumentos(como(usuario), aurora.id, null);
-      const todos = [];
-      for (const pasta of raiz.pastas) {
-        todos.push(...(await navegarDocumentos(como(usuario), aurora.id, pasta.id)).documentos.map((d) => `${d.nome}:${d.estado}`));
-      }
-      return todos.sort();
+      const { documentos } = await navegarDocumentos(como(usuario), aurora.id, null);
+      return documentos.map((d) => `${d.nome}:${d.estado}`).sort();
     };
     expect(await nomesVistos("u-carla")).toEqual([
       "AUR-ARQ-PB-001 Planta baixa:publicado",

@@ -8,6 +8,7 @@ import { ehAdministrador } from "@/dominio/permissao/papel";
 import { deps } from "@/infra/container";
 import { FormAcao } from "@/components/form-acao";
 import { Recolhivel } from "@/components/recolhivel";
+import { RolarParaAncora } from "@/components/rolar-para-ancora";
 import { SelectNativo } from "@/components/select-nativo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -171,7 +172,7 @@ async function Projeto({ params }: Props) {
       </section>
 
       {/* EQUIPES ---------------------------------------------------- */}
-      <section className="flex flex-col gap-4">
+      <section id="equipes" className="flex flex-col gap-4">
         <div>
           <h2 className="text-lg font-semibold">Equipes</h2>
           <p className="text-sm text-muted-foreground">
@@ -295,6 +296,7 @@ async function Projeto({ params }: Props) {
           </Recolhivel>
         )}
       </section>
+      <RolarParaAncora />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { pastasEmOrdem } from "@/dominio/documento/pasta";
 import { ErroConflito, ErroNaoEncontrado, ErroPermissao, ErroValidacao } from "@/dominio/compartilhado/erros";
 import { criarMundoFalso, enviarDocumento, enviarRevisao } from "@/testes/fakes";
 import { adicionarMembroEquipe, criarEquipe, excluirEquipe } from "../equipe/casos-de-uso";
@@ -73,10 +74,23 @@ describe("pastas", () => {
 
     const tela = await navegarDocumentos(mundo.deps, projetoId, arq.id);
     expect(tela.caminho.map((p) => p.nome)).toEqual(["Projeto", "Arquitetura"]);
-    expect((await navegarDocumentos(mundo.deps, projetoId, projeto.id)).subpastas.map((p) => p.nome)).toEqual([
-      "Arquitetura",
-      "Estrutura",
-    ]);
+    expect(pastasEmOrdem(tela.pastas).map((p) => p.nome)).toEqual(["Projeto", "Arquitetura", "Estrutura"]);
+  });
+
+  it("uma pasta aberta mostra também os documentos das pastas de dentro", async () => {
+    como("beto");
+    const mae = await criarPasta(mundo.deps, projetoId, { paiId: null, nome: "Projeto" });
+    const filha = await criarPasta(mundo.deps, projetoId, { paiId: mae.id, nome: "Plantas" });
+    const enviar = (pastaId: string | null, nome: string) =>
+      enviarDocumento(mundo, projetoId, { pastaId, equipeId: arqId, arquivo: arquivo(nome) });
+    await enviar(null, "solto.pdf");
+    await enviar(mae.id, "na-mae.pdf");
+    await enviar(filha.id, "na-filha.pdf");
+    const nomes = async (id: string | null) =>
+      (await navegarDocumentos(mundo.deps, projetoId, id)).documentos.map((d) => d.nome);
+    expect(await nomes(null)).toEqual(["na-filha", "na-mae", "solto"]);
+    expect(await nomes(mae.id)).toEqual(["na-filha", "na-mae"]);
+    expect(await nomes(filha.id)).toEqual(["na-filha"]);
   });
 
   it("recusa nome repetido no mesmo lugar (sem diferenciar maiúsculas) e nomes com barra", async () => {
@@ -100,7 +114,7 @@ describe("pastas", () => {
 
     const vazia = await criarPasta(mundo.deps, projetoId, { paiId: null, nome: "Vazia" });
     await excluirPasta(mundo.deps, projetoId, vazia.id);
-    expect((await navegarDocumentos(mundo.deps, projetoId, null)).subpastas.map((p) => p.nome)).toEqual(["Pranchas"]);
+    expect((await navegarDocumentos(mundo.deps, projetoId, null)).pastas.map((p) => p.nome)).toEqual(["Pranchas"]);
   });
 
   it("pasta de outro projeto não é encontrada", async () => {
@@ -139,6 +153,16 @@ describe("envio de documentos", () => {
       enviarDocumento(mundo, projetoId, { pastaId: null, equipeId: arqId, arquivo: arquivo("a.pdf") }),
     ).rejects.toThrow("equipe originadora");
     expect(mundo.arquivos.caminhos()).toHaveLength(0);
+  });
+
+  it("diz por que não posso enviar: falta equipe ou falta permissão", async () => {
+    const impedimento = async (id: string) => {
+      como(id);
+      return (await navegarDocumentos(mundo.deps, projetoId, null)).impedimentoDeEnvio;
+    };
+    expect(await impedimento("beto")).toBeNull();
+    expect(await impedimento("ana")).toBe("equipe");
+    expect(await impedimento("elisa")).toBe("papel");
   });
 
   it("recusa arquivo vazio e nome repetido na pasta (aí o certo é revisão)", async () => {
@@ -283,6 +307,8 @@ describe("estados e revisões", () => {
     expect((await obterDocumento(mundo.deps, projetoId, docId)).transicao).toMatchObject({ destino: "publicado", permitido: false });
     como("davi");
     const tela = await obterDocumento(mundo.deps, projetoId, docId);
+    // a administradora também publica
+    expect(tela.transicao?.quemPode.map((p) => p.nome).sort()).toEqual(["Ana", "Davi"]);
     expect(tela).toMatchObject({ formato: "ifc", visualizacao: "3d", possoEnviarRevisao: false });
     expect(tela.transicao).toMatchObject({ destino: "publicado", permitido: true });
   });

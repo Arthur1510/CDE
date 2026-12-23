@@ -77,6 +77,8 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 | Papéis e permissões | ✅ Três papéis de sistema e papéis próprios. O catálogo já prevê `apontamento.*` | migration 0002 |
 | Projetos e membros | ✅ Código do projeto, membros com papel, convidados | migrations 0001 e 0002 |
 | Equipes (originadores) | ✅ Código fixo (ex.: ARQ) e membros | migration 0003 |
+| Tela de documentos (Modus) | ✅ Árvore de pastas (onde está), abas de estado (quem vê e usa), envio e pastas em janelas, motivo quando não se pode enviar, linha de estados com quem pode dar o próximo passo | `components/documentos` |
+| Testes de uso | ✅ Playwright no modo mock, em computador e celular, com fotos das telas; subagente `testador-de-uso`; rodam no CI | `testes/uso`, `.claude/agents` |
 | Pastas | ✅ Árvore, renomear, excluir só se vazia | migration 0004 |
 | Documentos e revisões | ✅ Envio direto ao Storage com progresso e cancelar, IFC compactado, revisões R01…, 3 estados (falta Arquivado), visibilidade, download por link temporário | migrations 0004 e 0006, `infra/navegador` |
 | Marca da organização | ✅ Dados (nome, cor, logo); a casca ainda usa só a marca padrão | migration 0004 |
@@ -113,7 +115,7 @@ Os templates ficam em <https://modus.trimble.com/templates>. Cada um traz o cód
 | 1 ✅ | Base de trabalho: `CLAUDE.md`, roadmap, CI. Reinstalar o Modus. **Application shell** e **login** com a logo própria. |
 | Extra ✅ | **Central de acesso**: três níveis, convites e suspensão. Usa parte da folga do dia 10. |
 | 2–3 | Núcleo ISO: **envio direto ao Storage** ✅, estado **Arquivado**, modelo de pastas por projeto (editável). |
-| 4–5 | Telas Modus: organizações, projetos, membros e equipes, **File storage** (explorador de documentos). Saem as telas shadcn. |
+| 4–5 | Telas Modus: organizações, projetos, membros e equipes. O explorador de documentos já foi antecipado ✅. Saem as telas shadcn. |
 | 6–7 | **Visualizadores 2D e 3D** (templates + motores do protótipo), lendo do Storage. |
 | 8 | **Apontamentos**: domínio com o "onde" em formato BCF, lista (Data table view), ligação com documento e, se der, pino no 3D. |
 | 9 | **Cronograma** (Timeline view): tarefas, datas, responsáveis. Sem dependências entre tarefas no MVP. |

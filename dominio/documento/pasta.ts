@@ -33,6 +33,11 @@ export function subpastas(pastas: Pasta[], paiId: string | null): Pasta[] {
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
+/** A árvore em lista: cada pasta seguida das que estão dentro dela. */
+export function pastasEmOrdem(pastas: Pasta[], paiId: string | null = null): Pasta[] {
+  return subpastas(pastas, paiId).flatMap((p) => [p, ...pastasEmOrdem(pastas, p.id)]);
+}
+
 /** Da raiz até a pasta (inclusive), para montar a trilha de navegação. */
 export function caminhoDaPasta(pastas: Pasta[], pastaId: string | null): Pasta[] {
   const caminho: Pasta[] = [];

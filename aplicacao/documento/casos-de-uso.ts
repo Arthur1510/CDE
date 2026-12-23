@@ -23,7 +23,7 @@ import {
   type DadosRevisao,
   type Documento,
 } from "@/dominio/documento/documento";
-import { caminhoDaPasta, garantirNomeLivre, subpastas, validarNomePasta } from "@/dominio/documento/pasta";
+import { caminhoDaPasta, garantirNomeLivre, pastasEmOrdem, validarNomePasta } from "@/dominio/documento/pasta";
 import { equipesDoUsuario } from "@/dominio/equipe/equipe";
 import { temPermissao } from "@/dominio/permissao/papel";
 import { contextoNoProjeto, type Deps } from "../dependencias";
@@ -71,25 +71,33 @@ function exigirOrganizarPastas(ator: Ator) {
 
 // CONSULTAS ------------------------------------------------------------------
 
-/** Tudo o que o explorador de arquivos mostra para uma pasta (null = raiz). */
+/**
+ * Tudo o que a tela de documentos mostra. Com uma pasta aberta, traz os
+ * documentos dela e das pastas de dentro; sem pasta (null), os do projeto todo.
+ */
 export async function navegarDocumentos(deps: Deps, projetoId: string, pastaId: string | null) {
   const { projeto, meuPapel, equipes, minhasEquipes, ator } = await contextoDocumentos(deps, projetoId);
   const [pastas, todos] = await Promise.all([buscarPasta(deps, projetoId, pastaId), deps.documentos.listar(projetoId)]);
-  const visiveis = todos.filter((d) => podeVerDocumento(d, ator));
+  const mostradas = new Set([pastaId, ...pastasEmOrdem(pastas, pastaId).map((p) => p.id)]);
+  const possoOrganizarPastas = temPermissao(meuPapel, "documento.enviar");
 
   return {
     projeto,
-    meuPapel,
     pastas,
     caminho: caminhoDaPasta(pastas, pastaId),
-    subpastas: subpastas(pastas, pastaId),
-    documentos: visiveis
-      .filter((d) => d.pastaId === pastaId)
+    documentos: todos
+      .filter((d) => mostradas.has(d.pastaId) && podeVerDocumento(d, ator))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     equipes,
     minhasEquipes,
-    possoEnviar: temPermissao(meuPapel, "documento.enviar") && minhasEquipes.length > 0,
-    possoOrganizarPastas: temPermissao(meuPapel, "documento.enviar"),
+    /** Por que não posso enviar: falta a permissão no papel ou falta estar numa equipe. */
+    impedimentoDeEnvio: !possoOrganizarPastas
+      ? ("papel" as const)
+      : minhasEquipes.length === 0
+        ? ("equipe" as const)
+        : null,
+    possoOrganizarPastas,
+    possoGerenciarEquipes: temPermissao(meuPapel, "membros.gerenciar"),
   };
 }
 
@@ -116,13 +124,22 @@ export async function resumoDocumentos(deps: Deps, projetoId: string) {
 
 /** Um documento aberto no visualizador, na revisão pedida (ou na mais nova). */
 export async function obterDocumento(deps: Deps, projetoId: string, documentoId: string, numeroRevisao?: number) {
-  const { projeto, equipes, ator } = await contextoDocumentos(deps, projetoId);
+  const { projeto, membros, equipes, ator } = await contextoDocumentos(deps, projetoId);
   const documento = await buscarDocumentoVisivel(deps, projetoId, documentoId, ator);
   const revisao =
     numeroRevisao === undefined
       ? revisaoAtual(documento)
       : documento.revisoes.find((r) => r.numero === numeroRevisao);
   if (!revisao) throw new ErroNaoEncontrado("Revisão não encontrada.");
+
+  const transicao = proximaTransicao(documento, ator);
+  // quem pode dar o próximo passo: a mesma regra, aplicada a cada membro
+  const quemPode = membros
+    .filter((m) => {
+      const equipesIds = equipesDoUsuario(equipes, m.usuarioId).map((e) => e.id);
+      return proximaTransicao(documento, { papel: m.papel, equipesIds })?.permitido;
+    })
+    .map(({ usuarioId, nome, email }) => ({ usuarioId, nome, email }));
 
   const formato = formatoDoArquivo(revisao.nomeArquivo);
   const pastas = await deps.pastas.listar(projetoId);
@@ -136,7 +153,7 @@ export async function obterDocumento(deps: Deps, projetoId: string, documentoId:
     caminho: caminhoDaPasta(pastas, documento.pastaId),
     formato,
     visualizacao: tipoDeVisualizacao(formato),
-    transicao: proximaTransicao(documento, ator),
+    transicao: transicao && { ...transicao, quemPode },
     possoEnviarRevisao: motivoParaNaoEnviar(documento.equipeId, ator) === null,
   };
 }

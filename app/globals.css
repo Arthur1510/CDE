@@ -25,6 +25,24 @@ input::-ms-reveal {
   display: none;
 }
 
+/* Esconde um slot do Modus sem tirá-lo da página (o React e o Modus brigariam
+   por ele). O "hidden" do Tailwind perde para o display do próprio Modus. */
+.oculto {
+  display: none !important;
+}
+
+/* Área de arrastar arquivo: o Modus dá largura e altura fixas, que saem da
+   janela no celular e empurram os botões para fora dela no notebook. */
+modus-wc-file-dropzone .dropzone-content {
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 6rem;
+  padding: 1rem !important;
+  text-align: center;
+}
+
 /* CASCA DO APP -------------------------------------------------------------
    Adaptada do modelo da skill modus-wc-side-navigation. As larguras (4rem e
    256px) e os pontos de quebra (1024 e 1280) são os mesmos de

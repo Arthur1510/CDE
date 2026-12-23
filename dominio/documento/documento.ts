@@ -20,6 +20,13 @@ export const ROTULO_ESTADO: Record<EstadoDocumento, string> = {
   publicado: "Publicado",
 };
 
+/** O que cada estado significa para quem usa o CDE. */
+export const EXPLICACAO_ESTADO: Record<EstadoDocumento, string> = {
+  wip: "Em progresso: a equipe ainda está trabalhando. As outras equipes não veem.",
+  compartilhado: "Compartilhado: todos do projeto veem, para coordenar. Ainda não é para usar na obra.",
+  publicado: "Publicado: aprovado para uso em contratação e obra.",
+};
+
 /** Uma versão do arquivo. O número cresce a cada envio: 1, 2, 3… */
 export type Revisao = {
   id: string;
