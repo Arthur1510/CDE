@@ -80,11 +80,11 @@ export class Tela {
 }
 
 export const test = base.extend<{ tela: Tela }>({
-  tela: async ({ page }, use, info) => {
+  tela: async ({ page }, usar, info) => {
     const erros: string[] = [];
     page.on("pageerror", (e) => erros.push(String(e)));
     page.on("console", (m) => m.type() === "error" && erros.push(m.text()));
-    await use(new Tela(page, (nome) => `testes/uso/telas/${info.project.name}/${nome}.png`));
+    await usar(new Tela(page, (nome) => `testes/uso/telas/${info.project.name}/${nome}.png`));
     expect(erros, "o console do navegador deve ficar limpo").toEqual([]);
   },
 });
