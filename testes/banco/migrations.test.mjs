@@ -29,7 +29,7 @@ const falhaComo = async (uid, sql, trecho) => {
 // --- Simulação mínima do Supabase -----------------------------------
 await db.exec(`
   create schema auth;
-  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}', email_confirmed_at timestamptz);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create role anon nologin; create role authenticated nologin;
@@ -253,6 +253,129 @@ ok((await como(DAVI, `select * from storage.objects where bucket_id = 'marcas'`)
 // Excluir o projeto leva tudo junto (as FKs sem cascata não travam)
 await como(ANA, `delete from projects where id = '${p5}'`);
 ok((await db.query(`select 1 from documents where project_id = '${p5}'`)).rows.length === 0, "excluir o projeto apaga pastas, documentos e revisões");
+
+// --- Aula 5: central de acesso, convites e suspensão ----------------------
+// Antes da 0005, o perfil podia mentir o e-mail: a migration precisa desfazer.
+await como(DAVI, `update profiles set email = 'ana@x.com' where id = '${DAVI}'`);
+ok((await db.query(`select email from profiles where id = '${DAVI}'`)).rows[0].email === "ana@x.com", "(antes da 0005) o e-mail do perfil podia ser falsificado");
+const contar = async () => (await db.query(`select (select count(*) from organizations) o, (select count(*) from organization_members) m, (select count(*) from projects) p`)).rows[0];
+const antes = await contar();
+await db.exec(readFileSync(path.join(migDir, "0005_central_de_acesso.sql"), "utf8"));
+console.log("\n— migration 0005 aplicada sem erros\n");
+ok(JSON.stringify(await contar()) === JSON.stringify(antes), "organizações, membros e projetos continuam os mesmos");
+
+const GIL = "00000000-0000-0000-0000-000000000010"; // Central
+const HUGO = "00000000-0000-0000-0000-000000000011"; // convidado que cria conta
+const INES = "00000000-0000-0000-0000-000000000012"; // sem convite
+const cadastrar = (id, email, confirmado = false) =>
+  db.query(`insert into auth.users (id, email, email_confirmed_at) values ('${id}', '${email}', ${confirmado ? "now()" : "null"})`);
+const papelNaOrg = async (org, uid) =>
+  (await db.query(`select role from organization_members where organization_id = '${org}' and user_id = '${uid}'`)).rows[0]?.role;
+
+// Perfil
+ok((await db.query(`select email from profiles where id = '${DAVI}'`)).rows[0].email === "davi@x.com", "o e-mail falso voltou a ser o da conta");
+await falhaComo(DAVI, `update profiles set email = 'ana@x.com' where id = '${DAVI}'`, "permission denied");
+ok((await como(DAVI, `update profiles set full_name = 'Davi' where id = '${DAVI}'`)).affectedRows === 1, "o próprio nome pode mudar");
+ok((await como(DAVI, `update profiles set full_name = 'X' where id = '${ANA}'`)).affectedRows === 0, "…mas não o dos outros");
+
+// Quem está na Central
+await cadastrar(GIL, "gil@central.com", true);
+ok(true, "com a Central vazia, a primeira conta é criada sem convite");
+await db.exec(`insert into platform_admins (user_id) values ('${GIL}')`);
+ok((await como(GIL, `select is_platform_admin() as v`)).rows[0].v === true, "Gil é da Central");
+ok((await como(ANA, `select is_platform_admin() as v`)).rows[0].v === false, "admin de organização não é da Central");
+await falhaComo(ANA, `insert into platform_admins (user_id) values ('${ANA}')`, "permission denied");
+
+// Criar organização
+await falhaComo(ANA, `insert into organizations (name) values ('Por fora')`, "permission denied");
+await falhaComo(ANA, `select create_organization('Por fora', 'ana@x.com')`, "Apenas a Central");
+await falhaComo(ANA, `select * from list_platform_organizations()`, "Apenas a Central");
+await falhaComo(ANA, `select set_organization_suspended('${orgAna}', true)`, "Apenas a Central");
+await falhaComo(ANA, `select set_first_org_admin('${orgAna}', 'davi@x.com')`, "Apenas a Central");
+await falhaComo(GIL, `select create_organization('Ruim', 'sem-arroba')`, "email_check");
+await falhaComo(ANA, `select add_or_invite('${orgAna}', 'x@x.com', 'admin')`, "permission denied");
+await falhaComo(ANA, `select accept_invitations('${ANA}', 'x@x.com')`, "permission denied");
+
+const orgNova = (await como(GIL, `select create_organization(' Construtora X ', ' Erro@X.com ') as id`)).rows[0].id;
+ok((await db.query(`select 1 from roles where organization_id = '${orgNova}'`)).rows.length === 3, "organização nova ganha os 3 papéis padrão");
+ok((await papelNaOrg(orgNova, GIL)) === undefined, "quem cria pela Central não vira membro");
+ok((await como(GIL, `select * from organizations`)).rows.length === 0, "a Central não lê as organizações por fora da lista dela");
+ok((await como(GIL, `select * from projects`)).rows.length === 0, "…nem os projetos");
+const naLista = async (org) => (await como(GIL, `select * from list_platform_organizations()`)).rows.find((o) => o.id === org);
+ok((await naLista(orgNova)).invited_admin_emails.join() === "erro@x.com", "a lista mostra o administrador convidado");
+
+// Trocar o primeiro administrador, só enquanto não há nenhum
+await como(GIL, `select set_first_org_admin('${orgNova}', 'hugo@x.com')`);
+ok((await naLista(orgNova)).invited_admin_emails.join() === "hugo@x.com", "o convite errado é substituído");
+await falhaComo(GIL, `select set_first_org_admin('${orgAna}', 'gil@central.com')`, "já tem administrador");
+
+// Cadastro só com convite, e entrada só com e-mail confirmado
+try { await cadastrar(INES, "ines@x.com"); ok(false, "cadastro sem convite deveria falhar"); }
+catch (e) { ok(e.message.includes("não tem convite"), "sem convite não cria conta"); }
+await cadastrar(HUGO, "hugo@x.com");
+ok((await papelNaOrg(orgNova, HUGO)) === undefined, "convidado com e-mail por confirmar ainda não entra");
+await db.exec(`update auth.users set email_confirmed_at = now() where id = '${HUGO}'`);
+ok((await papelNaOrg(orgNova, HUGO)) === "admin", "ao confirmar o e-mail, vira administrador");
+ok((await db.query(`select 1 from organization_invitations where email = 'hugo@x.com'`)).rows.length === 0, "…e o convite some");
+
+// O administrador convida a equipe
+const convidar = async (email, papel) => (await como(HUGO, `select add_org_member_by_email('${orgNova}', '${email}', '${papel}') as r`)).rows[0].r;
+ok((await convidar("carla@x.com", "convidado")) === "membro", "quem já tem conta entra na hora");
+ok((await convidar("Ines@x.com", "membro")) === "convite", "quem não tem conta fica convidado");
+ok((await como(HUGO, `select * from organization_invitations`)).rows.length === 1, "admin vê os convites da organização");
+ok((await como(CARLA, `select * from organization_invitations`)).rows.length === 0, "quem não é admin não vê convites");
+ok((await como(ANA, `select * from organization_invitations`)).rows.length === 0, "…nem o admin de outra organização");
+await falhaComo(CARLA, `select add_org_member_by_email('${orgNova}', 'z@x.com', 'membro')`, "Apenas administradores");
+await falhaComo(HUGO, `insert into organization_invitations (organization_id, email) values ('${orgAna}', 'z@x.com')`, "permission denied");
+ok((await como(CARLA, `delete from organization_invitations`)).affectedRows === 0, "quem não é admin não cancela convites");
+ok((await como(HUGO, `delete from organization_invitations where email = 'ines@x.com'`)).affectedRows === 1, "admin cancela o convite");
+try { await cadastrar(INES, "ines@x.com"); ok(false, "convite cancelado deveria barrar o cadastro"); }
+catch (e) { ok(e.message.includes("não tem convite"), "convite cancelado não vale mais"); }
+await convidar("ines@x.com", "membro");
+await cadastrar(INES, "ines@x.com", true);
+ok((await papelNaOrg(orgNova, INES)) === "membro", "conta criada já confirmada entra na hora");
+
+// Trocar o e-mail da conta
+await db.exec(`update auth.users set email = 'ines.nova@x.com' where id = '${INES}'`);
+ok((await db.query(`select email from profiles where id = '${INES}'`)).rows[0].email === "ines.nova@x.com", "o perfil acompanha o e-mail da conta");
+
+// Suspensão
+const p6 = (await como(HUGO, `insert into projects (organization_id, code, name) values ('${orgNova}', 'SUS', 'Suspenso') returning id`)).rows[0].id;
+const editorNova = (await db.query(`select id from roles where organization_id = '${orgNova}' and system_key = 'editor'`)).rows[0].id;
+await como(HUGO, `select add_member_by_email('${p6}', 'carla@x.com', '${editorNova}')`);
+const arq6 = (await como(HUGO, `insert into project_teams (project_id, code, name) values ('${p6}', 'ARQ', 'Arquitetura') returning id`)).rows[0].id;
+await como(HUGO, `insert into team_members (team_id, project_id, user_id) values ('${arq6}', '${p6}', '${CARLA}')`);
+await como(CARLA, `select create_document('${p6}', null, '${arq6}', 'planta', 'planta.pdf', 'application/pdf', 100, '${p6}/a.pdf')`);
+await como(CARLA, `insert into storage.objects (bucket_id, name) values ('documentos', '${p6}/a.pdf')`);
+const visivel = async (uid) => {
+  const n = async (sql) => (await como(uid, sql)).rows.length;
+  return [
+    await n(`select 1 from projects where id = '${p6}'`),
+    await n(`select 1 from documents where project_id = '${p6}'`),
+    await n(`select 1 from document_revisions r join documents d on d.id = r.document_id where d.project_id = '${p6}'`),
+    await n(`select 1 from storage.objects where name = '${p6}/a.pdf'`),
+    await n(`select 1 from project_teams where project_id = '${p6}'`),
+    await n(`select 1 from roles where organization_id = '${orgNova}'`),
+  ].join();
+};
+const vistoAntes = await visivel(CARLA);
+ok(vistoAntes === "1,1,1,1,1,3", `ativa: Carla vê o conteúdo (${vistoAntes})`);
+await como(GIL, `select set_organization_suspended('${orgNova}', true)`);
+ok((await naLista(orgNova)).suspended_at !== null, "a Central suspende");
+ok((await visivel(CARLA)) === "0,0,0,0,0,0", "suspensa: Carla não vê projeto, documento, revisão, arquivo, equipe nem papéis");
+ok((await visivel(HUGO)) === "0,0,0,0,0,0", "suspensa: nem o administrador, que criou o projeto");
+ok((await como(HUGO, `select * from organizations where id = '${orgNova}'`)).rows.length === 1, "…mas ele ainda vê o nome dela, para saber o motivo");
+await falhaComo(HUGO, `update organizations set suspended_at = null where id = '${orgNova}'`, "permission denied");
+await falhaComo(HUGO, `select add_org_member_by_email('${orgNova}', 'z@x.com', 'membro')`, "Apenas administradores");
+await falhaComo(CARLA, `insert into storage.objects (bucket_id, name) values ('documentos', '${p6}/b.pdf')`, "row-level security");
+await falhaComo(HUGO, `insert into projects (organization_id, code, name) values ('${orgNova}', 'NOVO', 'Novo')`, "row-level security");
+ok((await como(ANA, `select * from projects where id = '${p1}'`)).rows.length === 1, "as outras organizações continuam normais");
+await como(GIL, `select set_organization_suspended('${orgNova}', false)`);
+ok((await visivel(CARLA)) === vistoAntes, "ao reativar, tudo volta como estava");
+ok((await como(HUGO, `update organizations set name = 'Construtora X Ltda.' where id = '${orgNova}'`)).affectedRows === 1, "admin edita o nome da organização");
+
+const anonChama = async (f) => (await db.query(`select has_function_privilege('anon', 'public.${f}', 'execute') as v`)).rows[0].v;
+ok(!(await anonChama("create_organization(text,text)")) && !(await anonChama("list_platform_organizations()")) && !(await anonChama("add_org_member_by_email(uuid,text,org_role)")), "anon não chama as funções da Central nem de convite");
 
 console.log(`\n${falhas === 0 ? "TUDO OK" : `${falhas} FALHA(S)`}`);
 process.exit(falhas ? 1 : 0);
