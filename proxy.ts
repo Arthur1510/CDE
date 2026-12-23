@@ -1,9 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { COOKIE_USUARIO_MOCK, modoMock } from "@/infra/memoria/config";
 import { updateSession } from "@/infra/supabase/proxy";
+import { hasEnvVars } from "@/lib/utils";
 
 export async function proxy(request: NextRequest) {
   if (modoMock) return proxyMock(request);
+  // Sem Supabase configurado, toda página vira a explicação de como configurar.
+  if (!hasEnvVars) return NextResponse.rewrite(new URL("/configuracao", request.url));
   return await updateSession(request);
 }
 
