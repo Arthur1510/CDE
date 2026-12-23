@@ -7,6 +7,7 @@ import { nomeDeExibicao } from "@/dominio/compartilhado/usuario";
 import { ehAdministrador } from "@/dominio/permissao/papel";
 import { deps } from "@/infra/container";
 import { FormAcao } from "@/components/form-acao";
+import { Recolhivel } from "@/components/recolhivel";
 import { SelectNativo } from "@/components/select-nativo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,8 +81,7 @@ async function Projeto({ params }: Props) {
       </div>
 
       {possoConfigurar && (
-        <section className="flex flex-col gap-3 border rounded-lg p-5">
-          <h2 className="font-semibold">Dados do projeto</h2>
+        <Recolhivel titulo="Editar dados do projeto">
           <FormAcao
             action={editarProjetoAction.bind(null, projeto.id)}
             className="flex flex-wrap items-end gap-3"
@@ -96,7 +96,7 @@ async function Projeto({ params }: Props) {
             </div>
             <Button type="submit">Salvar alterações</Button>
           </FormAcao>
-        </section>
+        </Recolhivel>
       )}
 
       <section className="flex flex-col gap-4">
@@ -134,10 +134,10 @@ async function Projeto({ params }: Props) {
         </ul>
 
         {possoGerenciarMembros && (
-          <div className="border rounded-lg p-5 flex flex-col gap-3">
-            <h3 className="font-medium text-sm">Adicionar ou alterar papel de membro</h3>
+          <Recolhivel titulo="Adicionar ou alterar papel de membro">
             <p className="text-xs text-muted-foreground">
-              Quem não é da organização entra como convidado. Os papéis são definidos em{" "}
+              Quem não é da organização entra como convidado. Quem ainda não tem conta precisa antes de um
+              convite de um administrador da organização. Os papéis são definidos em{" "}
               <Link
                 href={`/organizacoes/${projeto.organizacaoId}/papeis`}
                 className="underline underline-offset-2"
@@ -151,7 +151,7 @@ async function Projeto({ params }: Props) {
               className="flex flex-wrap items-end gap-3"
             >
               <div className="grid gap-1.5 flex-1 min-w-56">
-                <Label htmlFor="email">E-mail (sem conta? Peça o convite a um administrador da organização)</Label>
+                <Label htmlFor="email">E-mail</Label>
                 <Input id="email" name="email" type="email" required />
               </div>
               <div className="grid gap-1.5">
@@ -166,7 +166,7 @@ async function Projeto({ params }: Props) {
               </div>
               <Button type="submit">Salvar</Button>
             </FormAcao>
-          </div>
+          </Recolhivel>
         )}
       </section>
 
@@ -235,48 +235,49 @@ async function Projeto({ params }: Props) {
               )}
 
               {possoGerenciarMembros && (
-                <div className="flex flex-wrap gap-3">
-                  {foraDaEquipe.length > 0 && (
+                <Recolhivel titulo="Gerenciar equipe">
+                  <div className="flex flex-wrap gap-3">
+                    {foraDaEquipe.length > 0 && (
+                      <FormAcao
+                        action={adicionarMembroEquipeAction.bind(null, projeto.id, equipe.id)}
+                        className="flex flex-wrap items-end gap-2"
+                      >
+                        <div className="grid gap-1.5">
+                          <Label htmlFor={`add-${equipe.id}`}>Adicionar membro do projeto</Label>
+                          <SelectNativo id={`add-${equipe.id}`} name="usuarioId">
+                            {foraDaEquipe.map((m) => (
+                              <option key={m.usuarioId} value={m.usuarioId}>
+                                {nomeDeExibicao(m)}
+                              </option>
+                            ))}
+                          </SelectNativo>
+                        </div>
+                        <Button type="submit" variant="outline">
+                          Adicionar
+                        </Button>
+                      </FormAcao>
+                    )}
                     <FormAcao
-                      action={adicionarMembroEquipeAction.bind(null, projeto.id, equipe.id)}
+                      action={renomearEquipeAction.bind(null, projeto.id, equipe.id)}
                       className="flex flex-wrap items-end gap-2"
                     >
                       <div className="grid gap-1.5">
-                        <Label htmlFor={`add-${equipe.id}`}>Adicionar membro do projeto</Label>
-                        <SelectNativo id={`add-${equipe.id}`} name="usuarioId">
-                          {foraDaEquipe.map((m) => (
-                            <option key={m.usuarioId} value={m.usuarioId}>
-                              {nomeDeExibicao(m)}
-                            </option>
-                          ))}
-                        </SelectNativo>
+                        <Label htmlFor={`nome-${equipe.id}`}>Nome</Label>
+                        <Input id={`nome-${equipe.id}`} name="nome" defaultValue={equipe.nome} required />
                       </div>
                       <Button type="submit" variant="outline">
-                        Adicionar
+                        Renomear
                       </Button>
                     </FormAcao>
-                  )}
-                  <FormAcao
-                    action={renomearEquipeAction.bind(null, projeto.id, equipe.id)}
-                    className="flex flex-wrap items-end gap-2"
-                  >
-                    <div className="grid gap-1.5">
-                      <Label htmlFor={`nome-${equipe.id}`}>Nome</Label>
-                      <Input id={`nome-${equipe.id}`} name="nome" defaultValue={equipe.nome} required />
-                    </div>
-                    <Button type="submit" variant="outline">
-                      Renomear
-                    </Button>
-                  </FormAcao>
-                </div>
+                  </div>
+                </Recolhivel>
               )}
             </div>
           );
         })}
 
         {possoGerenciarMembros && (
-          <div className="border rounded-lg p-5 flex flex-col gap-3">
-            <h3 className="font-medium text-sm">Nova equipe</h3>
+          <Recolhivel titulo="Nova equipe" aberto={equipes.length === 0}>
             <FormAcao
               action={criarEquipeAction.bind(null, projeto.id)}
               className="flex flex-wrap items-end gap-3"
@@ -291,7 +292,7 @@ async function Projeto({ params }: Props) {
               </div>
               <Button type="submit">Criar equipe</Button>
             </FormAcao>
-          </div>
+          </Recolhivel>
         )}
       </section>
     </div>

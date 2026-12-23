@@ -7,6 +7,7 @@ import { nomeDeExibicao } from "@/dominio/compartilhado/usuario";
 import { PAPEIS_ORGANIZACAO } from "@/dominio/organizacao/organizacao";
 import { deps } from "@/infra/container";
 import { FormAcao } from "@/components/form-acao";
+import { Recolhivel } from "@/components/recolhivel";
 import { SelectNativo } from "@/components/select-nativo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,14 +54,6 @@ async function Organizacao({ params }: Props) {
           <h1 className="text-2xl font-bold mt-3">{organizacao.nome}</h1>
           <p className="text-sm text-muted-foreground">Você é {meuPapel} desta organização.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href={`/organizacoes/${organizacao.id}/marca`}>Marca</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href={`/organizacoes/${organizacao.id}/papeis`}>Papéis e permissões</Link>
-          </Button>
-        </div>
       </div>
 
       {/* PROJETOS -------------------------------------------------- */}
@@ -93,8 +86,7 @@ async function Organizacao({ params }: Props) {
         )}
 
         {possoCriarProjeto && (
-          <div className="flex flex-col gap-3 border rounded-lg p-5">
-            <h3 className="font-medium text-sm">Novo projeto</h3>
+          <Recolhivel titulo="Novo projeto" aberto={projetos.length === 0}>
             <FormAcao
               action={criarProjetoAction.bind(null, organizacao.id)}
               className="flex flex-wrap items-end gap-3"
@@ -113,7 +105,7 @@ async function Organizacao({ params }: Props) {
               </div>
               <Button type="submit">Criar projeto</Button>
             </FormAcao>
-          </div>
+          </Recolhivel>
         )}
       </section>
 
@@ -185,8 +177,7 @@ async function Organizacao({ params }: Props) {
         )}
 
         {possoAdministrar && (
-          <div className="border rounded-lg p-5 flex flex-col gap-3">
-            <h3 className="font-medium text-sm">Convidar ou alterar papel na organização</h3>
+          <Recolhivel titulo="Convidar ou alterar papel na organização">
             <FormAcao
               action={definirMembroOrganizacaoAction.bind(null, organizacao.id)}
               className="flex flex-wrap items-end gap-3"
@@ -207,7 +198,7 @@ async function Organizacao({ params }: Props) {
               </div>
               <Button type="submit">Salvar</Button>
             </FormAcao>
-          </div>
+          </Recolhivel>
         )}
       </section>
     </div>
