@@ -4,6 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { criarOrganizacao, definirSuspensao } from "@/aplicacao/central/casos-de-uso";
 import {
   avancarEstado,
   criarPasta,
@@ -12,7 +13,7 @@ import {
 } from "@/aplicacao/documento/casos-de-uso";
 import { adicionarMembroEquipe, criarEquipe } from "@/aplicacao/equipe/casos-de-uso";
 import { enviarLogo, salvarMarca } from "@/aplicacao/organizacao/marca";
-import { criarOrganizacao, definirMembroOrganizacao } from "@/aplicacao/organizacao/casos-de-uso";
+import { definirMembroOrganizacao } from "@/aplicacao/organizacao/casos-de-uso";
 import { criarPapel } from "@/aplicacao/permissao/casos-de-uso";
 import { criarProjeto, definirMembro } from "@/aplicacao/projeto/casos-de-uso";
 import { criarBancoEmMemoria, type UsuarioEmMemoria } from "./banco";
@@ -24,8 +25,12 @@ export const USUARIOS_MOCK: (UsuarioEmMemoria & { perfil: string })[] = [
   { id: "u-carla", email: "carla@atelierarq.com", nome: "Carla Nunes", perfil: "Convidada (arquiteta externa) · Editora no Aurora, equipe ARQ · admin do Atelier Arq" },
   { id: "u-diego", email: "diego@estruturas.com", nome: "Diego Souza", perfil: "Convidado (calculista externo) · Editor no Aurora, equipe EST" },
   { id: "u-elisa", email: "elisa@construtora.com", nome: "Elisa Prado", perfil: "Membro da organização · Leitora no Aurora (só consulta)" },
-  { id: "u-fabio", email: "fabio@instalacoes.com", nome: "Fábio Lopes", perfil: "Sem organização nenhuma: veja a tela vazia e teste convites pelo e-mail" },
+  { id: "u-fabio", email: "fabio@instalacoes.com", nome: "Fábio Lopes", perfil: "Sem organização ativa: a dele está suspensa. Teste convites pelo e-mail" },
+  { id: "u-gustavo", email: "gustavo@central.com", nome: "Gustavo Reis", perfil: "Central de acesso · cria organizações, suspende e reativa, sem ver o conteúdo delas" },
 ];
+
+/** Quem está na central de acesso (não participa de nenhuma organização). */
+const DA_CENTRAL = ["u-gustavo"];
 
 /** Arquivos de exemplo (infra/memoria/amostras): uma planta em PDF e um modelo IFC. */
 function amostra(nome: string, comoNome = nome) {
@@ -33,17 +38,25 @@ function amostra(nome: string, comoNome = nome) {
 }
 
 export async function criarBancoComSemente() {
-  const banco = criarBancoEmMemoria(USUARIOS_MOCK);
-  let atual = "u-ana";
+  const banco = criarBancoEmMemoria(USUARIOS_MOCK, DA_CENTRAL);
+  let atual = "u-gustavo";
   const deps = banco.depsPara(() => atual);
   const como = (usuarioId: string) => {
     atual = usuarioId;
   };
 
+  // A Central cria as organizações e escolhe quem administra cada uma
+  const org = await criarOrganizacao(deps, { nome: "Construtora Exemplo", emailAdmin: "ana@construtora.com" });
+  // …uma ainda sem conta, para ver o convite pendente, e uma suspensa
+  await criarOrganizacao(deps, { nome: "Incorporadora Horizonte", emailAdmin: "contato@horizonte.com" });
+  const suspensa = await criarOrganizacao(deps, { nome: "Instalações Lopes", emailAdmin: "fabio@instalacoes.com" });
+  await definirSuspensao(deps, suspensa.id, true);
+
   // Construtora Exemplo, da Ana
-  const org = await criarOrganizacao(deps, { nome: "Construtora Exemplo" });
+  como("u-ana");
   await definirMembroOrganizacao(deps, org.id, { email: "bruno@construtora.com", papel: "membro" });
   await definirMembroOrganizacao(deps, org.id, { email: "elisa@construtora.com", papel: "membro" });
+  await definirMembroOrganizacao(deps, org.id, { email: "helena@construtora.com", papel: "membro" }); // sem conta: convite
 
   const coordenador = await criarPapel(deps, org.id, {
     nome: "Coordenador BIM",
@@ -132,8 +145,8 @@ export async function criarBancoComSemente() {
   await definirMembro(deps, sede.id, { email: "bruno@construtora.com", papelId: editor });
 
   // Uma segunda organização, da Carla: ela vê duas organizações na lista
-  como("u-carla");
-  await criarOrganizacao(deps, { nome: "Atelier Arq" });
+  como("u-gustavo");
+  await criarOrganizacao(deps, { nome: "Atelier Arq", emailAdmin: "carla@atelierarq.com" });
 
   return banco;
 }

@@ -38,7 +38,8 @@ Módulos novos (apontamentos, cronograma, custos…) seguem as regras de integra
 - Toda tabela nova tem RLS e políticas; funções `security definer` só quando necessário, com `search_path` fixo.
 - Cada migration ganha uma seção em `testes/banco/migrations.test.mjs`, testando o que cada papel pode e não pode fazer.
 - `infra/supabase/database.types.ts` é mantido à mão: atualize junto com a migration.
-- Usuários do modo mock para testar permissões: Ana (admin), Bruno (coordenador BIM, publica), Carla (ARQ, envia e compartilha), Diego (EST), Elisa (leitora), Fábio (sem organização).
+- Usuários do modo mock para testar permissões: Ana (admin), Bruno (coordenador BIM, publica), Carla (ARQ, envia e compartilha), Diego (EST), Elisa (leitora), Fábio (organização suspensa), Gustavo (Central de acesso, sem organização).
+- **Acesso em três níveis:** Central (`platform_admins`) → organização → projeto. A Central administra o acesso e não vê conteúdo. O RLS de tabela nova deve usar `is_org_member`, `is_project_member` ou `has_permission`, que já respondem "não" para organização suspensa; `belongs_to_org` ignora a suspensão e só serve para mostrar o nome na lista.
 
 ## Interface (Modus)
 

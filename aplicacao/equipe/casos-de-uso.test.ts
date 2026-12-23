@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ErroConflito, ErroNaoEncontrado, ErroPermissao, ErroValidacao } from "@/dominio/compartilhado/erros";
 import { criarMundoFalso } from "@/testes/fakes";
-import { criarOrganizacao, removerMembroOrganizacao } from "../organizacao/casos-de-uso";
+import { removerMembroOrganizacao } from "../organizacao/casos-de-uso";
 import { criarProjeto, definirMembro, obterProjeto, removerMembro } from "../projeto/casos-de-uso";
 import {
   adicionarMembroEquipe,
@@ -21,7 +21,7 @@ let projetoId: string;
 
 beforeEach(async () => {
   mundo = criarMundoFalso([ana, beto, carla], "ana");
-  orgId = (await criarOrganizacao(mundo.deps, { nome: "Construtora X" })).id;
+  orgId = await mundo.novaOrganizacao("Construtora X");
   projetoId = (await criarProjeto(mundo.deps, orgId, { codigo: "AURORA", nome: "Aurora" })).id;
   const editor = mundo.papelSistema(orgId, "editor");
   await definirMembro(mundo.deps, projetoId, { email: "beto@x.com", papelId: editor.id });

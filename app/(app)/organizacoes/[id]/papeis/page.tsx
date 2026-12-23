@@ -7,6 +7,7 @@ import { catalogoPorGrupo } from "@/dominio/permissao/catalogo";
 import { ehAdministrador, permissoesEfetivas, type Papel } from "@/dominio/permissao/papel";
 import { deps } from "@/infra/container";
 import { FormAcao } from "@/components/form-acao";
+import { Recolhivel } from "@/components/recolhivel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +38,7 @@ async function Papeis({ params }: Props) {
   const { papeis, possoEditar } = await carregar(id);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <div>
         <Link href={`/organizacoes/${id}`} className="text-sm text-muted-foreground hover:underline">
           ← Organização
@@ -54,8 +55,7 @@ async function Papeis({ params }: Props) {
       ))}
 
       {possoEditar && (
-        <section className="border border-dashed rounded-lg p-5 flex flex-col gap-4">
-          <h2 className="font-semibold">Novo papel</h2>
+        <Recolhivel titulo="Novo papel">
           <FormAcao
             action={salvarPapelAction.bind(null, id, null)}
             className="flex flex-col gap-4"
@@ -65,7 +65,7 @@ async function Papeis({ params }: Props) {
               Criar papel
             </Button>
           </FormAcao>
-        </section>
+        </Recolhivel>
       )}
     </div>
   );
@@ -102,15 +102,20 @@ function CartaoPapel({
       </div>
 
       {editavel ? (
-        <FormAcao
-          action={salvarPapelAction.bind(null, organizacaoId, papel.id)}
-          className="flex flex-col gap-4"
-        >
-          <CamposPapel papel={papel} />
-          <Button type="submit" variant="outline" className="self-start">
-            Salvar alterações
-          </Button>
-        </FormAcao>
+        <>
+          {papel.descricao && <p className="text-sm text-muted-foreground">{papel.descricao}</p>}
+          <Recolhivel titulo="Editar papel">
+            <FormAcao
+              action={salvarPapelAction.bind(null, organizacaoId, papel.id)}
+              className="flex flex-col gap-4"
+            >
+              <CamposPapel papel={papel} />
+              <Button type="submit" variant="outline" className="self-start">
+                Salvar alterações
+              </Button>
+            </FormAcao>
+          </Recolhivel>
+        </>
       ) : (
         <>
           {papel.descricao && <p className="text-sm text-muted-foreground">{papel.descricao}</p>}
@@ -156,7 +161,7 @@ function CamposPapel({ papel }: { papel?: Papel }) {
                   name="permissoes"
                   value={p.chave}
                   defaultChecked={papel?.permissoes.includes(p.chave)}
-                  className="mt-0.5 size-4 accent-primary"
+                  className="mt-0.5 size-4 shrink-0 accent-primary"
                 />
                 {p.descricao}
               </label>

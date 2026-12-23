@@ -2,8 +2,8 @@
 // Serve para duas coisas:
 //   * os testes dos casos de uso (testes/fakes.ts), sem banco nenhum;
 //   * o modo mock do app (npm run dev:mock), com usuários de exemplo.
-// Imita o que o Postgres faz por trigger e por FK em cascata (ex.: quem cria a
-// organização vira admin e ganha os 3 papéis padrão), mas NÃO imita o RLS:
+// Imita o que o Postgres faz por trigger e por FK em cascata (ex.: a organização
+// nova ganha os 3 papéis padrão), mas NÃO imita o RLS:
 // assim os testes provam que os casos de uso aplicam as regras sozinhos.
 
 import type { Deps } from "@/aplicacao/dependencias";
@@ -14,7 +14,7 @@ import type { Pasta } from "@/dominio/documento/pasta";
 import type { ArmazenamentoArquivos } from "@/dominio/documento/repositorio";
 import type { Equipe } from "@/dominio/equipe/equipe";
 import { MARCA_VAZIA, type Marca } from "@/dominio/organizacao/marca";
-import type { Organizacao, PapelOrganizacao } from "@/dominio/organizacao/organizacao";
+import type { Convite, Organizacao, PapelOrganizacao } from "@/dominio/organizacao/organizacao";
 import type { Papel } from "@/dominio/permissao/papel";
 import type { Projeto } from "@/dominio/projeto/projeto";
 
@@ -37,8 +37,9 @@ export function criarArmazenamentoEmMemoria(): ArmazenamentoArquivos & { caminho
   };
 }
 
-export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
-  const organizacoes: Organizacao[] = [];
+export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[], idsDaCentral: string[] = []) {
+  const organizacoes: (Organizacao & { criadaEm: string })[] = [];
+  const convites: (Convite & { organizacaoId: string })[] = [];
   const membrosOrg: { organizacaoId: string; usuarioId: string; papel: PapelOrganizacao }[] = [];
   const papeis: (Papel & { organizacaoId: string })[] = [];
   const projetos: Projeto[] = [];
@@ -62,6 +63,23 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
     const u = usuarios.find((x) => x.email === email);
     if (!u) throw new ErroNaoEncontrado(`Nenhum usuário cadastrado com o e-mail ${email}`);
     return u;
+  };
+  const organizacao = (id: string): Organizacao | null => {
+    const org = organizacoes.find((o) => o.id === id);
+    return org ? { id: org.id, nome: org.nome, suspensa: org.suspensa } : null;
+  };
+  // o que a função add_or_invite faz no banco:
+  const adicionarOuConvidar = (organizacaoId: string, email: string, papelOrg: PapelOrganizacao) => {
+    const u = usuarios.find((x) => x.email === email);
+    if (!u) {
+      const convite = convites.find((c) => c.organizacaoId === organizacaoId && c.email === email);
+      if (convite) convite.papel = papelOrg;
+      else convites.push({ id: novoId("convite"), organizacaoId, email, papel: papelOrg });
+      return;
+    }
+    const existente = membrosOrg.find((m) => m.organizacaoId === organizacaoId && m.usuarioId === u.id);
+    if (existente) existente.papel = papelOrg;
+    else membrosOrg.push({ organizacaoId, usuarioId: u.id, papel: papelOrg });
   };
   const papel = (id: string): Papel => {
     const { organizacaoId: _org, ...p } = papeis.find((x) => x.id === id)!;
@@ -97,26 +115,55 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
   const depsPara = (usuarioAtual: () => string | null): Deps => ({
     sessao: { usuarioAtualId: async () => usuarioAtual() },
 
+    central: {
+      async souDaCentral() {
+        return idsDaCentral.includes(usuarioAtual() ?? "");
+      },
+      async listarOrganizacoes() {
+        return organizacoes
+          .map((o) => {
+            const membros = membrosOrg.filter((m) => m.organizacaoId === o.id);
+            return {
+              ...o,
+              totalMembros: membros.length,
+              administradores: membros.filter((m) => m.papel === "admin").map((m) => pessoa(m.usuarioId).email).sort(),
+              administradoresConvidados: convites
+                .filter((c) => c.organizacaoId === o.id && c.papel === "admin")
+                .map((c) => c.email)
+                .sort(),
+            };
+          })
+          .sort((a, b) => a.nome.localeCompare(b.nome));
+      },
+      async criarOrganizacao(nome, emailAdmin) {
+        const id = novoId("org");
+        organizacoes.push({ id, nome, suspensa: false, criadaEm: new Date().toISOString() });
+        // o que o trigger setup_new_organization faz no banco:
+        papeis.push(
+          { organizacaoId: id, id: novoId("papel"), nome: "Administrador", descricao: "Acesso total ao projeto. Sempre tem todas as permissões.", chaveSistema: "administrador", permissoes: [] },
+          { organizacaoId: id, id: novoId("papel"), nome: "Editor", descricao: "Produz e envia documentos e trata apontamentos.", chaveSistema: "editor", permissoes: ["documento.enviar", "documento.compartilhar", "apontamento.criar", "apontamento.atribuir", "apontamento.encerrar"] },
+          { organizacaoId: id, id: novoId("papel"), nome: "Leitor", descricao: "Consulta documentos e registra apontamentos.", chaveSistema: "leitor", permissoes: ["apontamento.criar"] },
+        );
+        adicionarOuConvidar(id, emailAdmin, "admin");
+        return { id };
+      },
+      async definirPrimeiroAdmin(organizacaoId, email) {
+        remover(convites, (c) => c.organizacaoId === organizacaoId && c.papel === "admin");
+        adicionarOuConvidar(organizacaoId, email, "admin");
+      },
+      async definirSuspensao(organizacaoId, suspensa) {
+        organizacoes.find((o) => o.id === organizacaoId)!.suspensa = suspensa;
+      },
+    },
+
     organizacoes: {
       async listarDoUsuario(usuarioId) {
         return membrosOrg
           .filter((m) => m.usuarioId === usuarioId)
-          .map((m) => ({ ...organizacoes.find((o) => o.id === m.organizacaoId)!, meuPapel: m.papel }));
+          .map((m) => ({ ...organizacao(m.organizacaoId)!, meuPapel: m.papel }));
       },
       async buscarPorId(id) {
-        return organizacoes.find((o) => o.id === id) ?? null;
-      },
-      async criar(nome) {
-        const org = { id: novoId("org"), nome };
-        organizacoes.push(org);
-        // o que o trigger setup_new_organization faz no banco:
-        membrosOrg.push({ organizacaoId: org.id, usuarioId: usuarioAtual()!, papel: "admin" });
-        papeis.push(
-          { organizacaoId: org.id, id: novoId("papel"), nome: "Administrador", descricao: "Acesso total ao projeto. Sempre tem todas as permissões.", chaveSistema: "administrador", permissoes: [] },
-          { organizacaoId: org.id, id: novoId("papel"), nome: "Editor", descricao: "Produz e envia documentos e trata apontamentos.", chaveSistema: "editor", permissoes: ["documento.enviar", "documento.compartilhar", "apontamento.criar", "apontamento.atribuir", "apontamento.encerrar"] },
-          { organizacaoId: org.id, id: novoId("papel"), nome: "Leitor", descricao: "Consulta documentos e registra apontamentos.", chaveSistema: "leitor", permissoes: ["apontamento.criar"] },
-        );
-        return org;
+        return organizacao(id);
       },
       async listarMembros(organizacaoId) {
         return membrosOrg
@@ -124,10 +171,15 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[]) {
           .map((m) => ({ ...pessoa(m.usuarioId), papel: m.papel }));
       },
       async definirMembroPorEmail(organizacaoId, email, papelOrg) {
-        const u = usuarioPorEmail(email);
-        const existente = membrosOrg.find((m) => m.organizacaoId === organizacaoId && m.usuarioId === u.id);
-        if (existente) existente.papel = papelOrg;
-        else membrosOrg.push({ organizacaoId, usuarioId: u.id, papel: papelOrg });
+        adicionarOuConvidar(organizacaoId, email, papelOrg);
+      },
+      async listarConvites(organizacaoId) {
+        return convites
+          .filter((c) => c.organizacaoId === organizacaoId)
+          .map(({ id, email, papel }) => ({ id, email, papel }));
+      },
+      async cancelarConvite(organizacaoId, conviteId) {
+        remover(convites, (c) => c.organizacaoId === organizacaoId && c.id === conviteId);
       },
       async removerMembro(organizacaoId, usuarioId) {
         membrosOrg.splice(membrosOrg.findIndex((m) => m.organizacaoId === organizacaoId && m.usuarioId === usuarioId), 1);

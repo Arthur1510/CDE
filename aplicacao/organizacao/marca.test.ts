@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ErroNaoEncontrado, ErroPermissao, ErroValidacao } from "@/dominio/compartilhado/erros";
 import { corDeTextoSobre, exibirMarca } from "@/dominio/organizacao/marca";
 import { criarMundoFalso } from "@/testes/fakes";
-import { criarOrganizacao, definirMembroOrganizacao } from "./casos-de-uso";
+import { definirMembroOrganizacao } from "./casos-de-uso";
 import { enviarLogo, lerLogo, obterMarca, removerLogo, salvarMarca } from "./marca";
 
 const ana = { id: "ana", email: "ana@x.com", nome: "Ana" };
@@ -15,7 +15,7 @@ const png = (bytes = 10) => ({ nome: "logo.PNG", conteudo: new Uint8Array(bytes)
 
 beforeEach(async () => {
   mundo = criarMundoFalso([ana, beto, fora], "ana");
-  orgId = (await criarOrganizacao(mundo.deps, { nome: "Construtora X" })).id;
+  orgId = await mundo.novaOrganizacao("Construtora X");
   await definirMembroOrganizacao(mundo.deps, orgId, { email: "beto@x.com", papel: "convidado" });
 });
 

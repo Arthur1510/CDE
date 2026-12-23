@@ -14,10 +14,11 @@ export type ItemMenu = {
 
 export type SecaoMenu = { titulo: string | null; itens: ItemMenu[] };
 
-export function secoesDoMenu({ organizacao, projeto }: ContextoNavegacao): SecaoMenu[] {
+export function secoesDoMenu({ organizacao, projeto }: ContextoNavegacao, central: boolean): SecaoMenu[] {
   const secoes: SecaoMenu[] = [
     { titulo: null, itens: [{ rotulo: "Organizações", href: "/organizacoes", icone: "buildings", exato: true }] },
   ];
+  if (central) secoes[0].itens.push({ rotulo: "Central de acesso", href: "/central", icone: "key" });
   if (organizacao) {
     const base = `/organizacoes/${organizacao.id}`;
     secoes.push({

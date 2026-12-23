@@ -40,7 +40,7 @@ export function FormularioEntrar() {
         }}
       />
       <p className="text-sm text-muted-foreground">
-        Ainda não tem conta? <LinkConta href="/auth/sign-up">Criar conta</LinkConta>
+        Recebeu um convite? <LinkConta href="/auth/sign-up">Criar conta</LinkConta>
       </p>
     </>
   );

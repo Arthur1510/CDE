@@ -31,7 +31,8 @@ describe("semente do modo mock", () => {
       "Construtora Exemplo",
       "Atelier Arq",
     ]);
-    expect(await listarMinhasOrganizacoes(como("u-fabio"))).toEqual([]);
+    expect((await listarMinhasOrganizacoes(como("u-fabio"))).map((o) => o.suspensa)).toEqual([true]);
+    expect(await listarMinhasOrganizacoes(como("u-gustavo"))).toEqual([]);
     await expect(
       criarEquipe(como("u-elisa"), aurora.id, { codigo: "HID", nome: "Hidráulica" }),
     ).rejects.toThrow(ErroPermissao);

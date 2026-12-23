@@ -7,7 +7,6 @@ import {
 } from "@/dominio/compartilhado/erros";
 import { criarMundoFalso } from "@/testes/fakes";
 import {
-  criarOrganizacao,
   definirMembroOrganizacao,
   listarMinhasOrganizacoes,
   obterOrganizacao,
@@ -32,7 +31,7 @@ let projetoId: string;
 
 beforeEach(async () => {
   mundo = criarMundoFalso([ana, beto, carla], "ana");
-  orgId = (await criarOrganizacao(mundo.deps, { nome: "Construtora X" })).id;
+  orgId = await mundo.novaOrganizacao("Construtora X");
   projetoId = (await criarProjeto(mundo.deps, orgId, { codigo: "wcc-47-alt", nome: "Aurora" })).id;
 });
 
@@ -42,9 +41,9 @@ const comoBeto = async (papel: "membro" | "convidado" = "membro") => {
 };
 
 describe("organização", () => {
-  it("quem cria vira admin e ganha os 3 papéis padrão", async () => {
+  it("nasce com o administrador escolhido e os 3 papéis padrão", async () => {
     expect(await listarMinhasOrganizacoes(mundo.deps)).toEqual([
-      { id: orgId, nome: "Construtora X", meuPapel: "admin" },
+      { id: orgId, nome: "Construtora X", suspensa: false, meuPapel: "admin" },
     ]);
     const { papeis } = await listarPapeis(mundo.deps, orgId);
     expect(papeis.map((p) => p.nome)).toEqual(["Administrador", "Editor", "Leitor"]);
@@ -52,7 +51,7 @@ describe("organização", () => {
 
   it("exige estar logado", async () => {
     mundo.entrarComo(null);
-    await expect(criarOrganizacao(mundo.deps, { nome: "Outra" })).rejects.toThrow(ErroNaoAutenticado);
+    await expect(listarMinhasOrganizacoes(mundo.deps)).rejects.toThrow(ErroNaoAutenticado);
   });
 
   it("quem não é membro não encontra a organização", async () => {
@@ -165,7 +164,7 @@ describe("projeto com papéis configuráveis", () => {
   });
 
   it("recusa papel de outra organização", async () => {
-    const outraOrg = (await criarOrganizacao(mundo.deps, { nome: "Outra" })).id;
+    const outraOrg = await mundo.novaOrganizacao("Outra");
     const papelDeFora = mundo.papelSistema(outraOrg, "leitor");
     await expect(
       definirMembro(mundo.deps, projetoId, { email: "beto@x.com", papelId: papelDeFora.id }),

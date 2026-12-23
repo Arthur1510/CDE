@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ErroConflito, ErroNaoEncontrado, ErroPermissao, ErroValidacao } from "@/dominio/compartilhado/erros";
 import { criarMundoFalso } from "@/testes/fakes";
 import { adicionarMembroEquipe, criarEquipe, excluirEquipe } from "../equipe/casos-de-uso";
-import { criarOrganizacao } from "../organizacao/casos-de-uso";
 import { criarPapel } from "../permissao/casos-de-uso";
 import { criarProjeto, definirMembro } from "../projeto/casos-de-uso";
 import {
@@ -37,7 +36,7 @@ const arquivo = (nome: string, texto = "conteúdo") => ({ nome, conteudo: new Te
 
 beforeEach(async () => {
   mundo = criarMundoFalso([ana, beto, carla, davi, elisa, fora], "ana");
-  const orgId = (await criarOrganizacao(mundo.deps, { nome: "Construtora X" })).id;
+  const orgId = await mundo.novaOrganizacao("Construtora X");
   projetoId = (await criarProjeto(mundo.deps, orgId, { codigo: "AUR", nome: "Aurora" })).id;
   const editor = mundo.papelSistema(orgId, "editor").id;
   const leitor = mundo.papelSistema(orgId, "leitor").id;

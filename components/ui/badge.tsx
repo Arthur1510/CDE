@@ -25,12 +25,13 @@ const badgeVariants = cva(
 
 export interface BadgeProps
   extends
-    React.HTMLAttributes<HTMLDivElement>,
+    React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
 function Badge({ className, variant, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    // span, e não div: o selo aparece no meio de frases, e um <p> não aceita <div>
+    <span className={cn(badgeVariants({ variant }), className)} {...props} />
   );
 }
 

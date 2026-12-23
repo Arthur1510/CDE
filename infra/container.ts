@@ -8,6 +8,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { Deps } from "@/aplicacao/dependencias";
 import { bancoMock, COOKIE_USUARIO_MOCK, modoMock } from "./memoria/mock";
+import { criarCentralRepositorioSupabase } from "./supabase/central.repositorio.supabase";
 import { criarArmazenamentoSupabase } from "./supabase/armazenamento.supabase";
 import {
   criarDocumentoRepositorioSupabase,
@@ -33,6 +34,7 @@ export async function deps(): Promise<Deps> {
   const supabase = await createClient();
   return {
     sessao: criarSessaoSupabase(supabase),
+    central: criarCentralRepositorioSupabase(supabase),
     organizacoes: criarOrganizacaoRepositorioSupabase(supabase),
     papeis: criarPapelRepositorioSupabase(supabase),
     projetos: criarProjetoRepositorioSupabase(supabase),

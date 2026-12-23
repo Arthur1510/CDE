@@ -23,6 +23,8 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 | Supabase (Postgres, Auth, Storage), **arquivos e modelos 3D no Supabase Storage para começar** | Banco com RLS, login e arquivos prontos. A expansão (S3, R2, Azure) fica preparada pela porta `ArmazenamentoArquivos` (seção 4). |
 | Clean Architecture: `dominio` → `aplicacao` → `infra` / `app` | As regras não dependem de framework. O ESLint garante as fronteiras entre camadas. |
 | RLS no banco **e** checagem nos casos de uso | Duas linhas de defesa. A tela nunca é a única barreira. |
+| **Acesso em três níveis: Central → Organização → Projeto** (como no Sienge). A Central (dona da instalação) cria as organizações, escolhe o primeiro administrador e pode suspender o acesso. **Só cria conta quem foi convidado.** | Ninguém entra por conta própria, e cada empresa cuida da sua equipe. |
+| **A Central não abre projetos nem documentos** das organizações, e **suspender não apaga nada** | Confiança do cliente e LGPD. Tudo volta ao reativar. |
 | Papéis configuráveis por organização, montados de um catálogo fixo de permissões | Cada empresa tem sua hierarquia, e o código só conhece as permissões. |
 | Modo mock (`npm run dev:mock`) com banco em memória e usuários de exemplo | Permite testar regras sem Supabase. |
 | **Interface: Trimble Modus 2 em todo o app**, a partir dos templates oficiais, **sem a logo da Trimble** (logo e nome próprios, login incluído) | O usuário gostou dos templates. Os componentes têm licença MIT. A marca Trimble é registrada e não deve aparecer. Um app só, sem telas paralelas em outra biblioteca. |
@@ -35,6 +37,7 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 
 ```
                          NÚCLEO (já existe)
+   central de acesso e convites ·
    organizações · projetos · pessoas · papéis/permissões · equipes/disciplinas
    armazenamento de arquivos · trilha de auditoria (a fazer)
         │            │              │              │               │
@@ -65,8 +68,10 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 
 | Módulo | Situação | Onde |
 |---|---|---|
-| Contas e login | ✅ Supabase Auth (cadastro, login, recuperar senha) | `app/auth` |
-| Organizações | ✅ Criar e gerenciar membros (admin / membro / convidado) | migration 0002 |
+| Contas e login | ✅ Supabase Auth (cadastro só com convite, login, recuperar senha) | `app/auth` |
+| Central de acesso | ✅ Criar organização com o primeiro administrador, trocar o convite, suspender e reativar. Quem é da Central entra pelo SQL Editor (instruções na migration) | `app/(app)/central`, migration 0005 |
+| Convites | ✅ Por e-mail, com opção de cancelar; a pessoa entra ao confirmar o cadastro. Falta o envio automático: quem convida avisa | migration 0005 |
+| Organizações | ✅ Gerenciar membros (admin / membro / convidado) | migration 0002 |
 | Papéis e permissões | ✅ Três papéis de sistema e papéis próprios. O catálogo já prevê `apontamento.*` | migration 0002 |
 | Projetos e membros | ✅ Código do projeto, membros com papel, convidados | migrations 0001 e 0002 |
 | Equipes (originadores) | ✅ Código fixo (ex.: ARQ) e membros | migration 0003 |
@@ -104,6 +109,7 @@ Os templates ficam em <https://modus.trimble.com/templates>. Cada um traz o cód
 | Dia | Entrega |
 |---|---|
 | 1 ✅ | Base de trabalho: `CLAUDE.md`, roadmap, CI. Reinstalar o Modus. **Application shell** e **login** com a logo própria. |
+| Extra ✅ | **Central de acesso**: três níveis, convites e suspensão. Usa parte da folga do dia 10. |
 | 2–3 | Núcleo ISO: estado **Arquivado**, modelo de pastas por projeto (editável), **envio direto ao Storage** com URL assinada. |
 | 4–5 | Telas Modus: organizações, projetos, membros e equipes, **File storage** (explorador de documentos). Saem as telas shadcn. |
 | 6–7 | **Visualizadores 2D e 3D** (templates + motores do protótipo), lendo do Storage. |
@@ -120,7 +126,9 @@ Os templates ficam em <https://modus.trimble.com/templates>. Cada um traz o cód
 3. **ISO 19650 completa:** nomenclatura configurável, metadados, códigos de status e de revisão, fluxo verificar → revisar → aprovar com rejeição, trilha de auditoria, transmittals.
 4. **Validação BIM:** regras IDS e conflitos que geram apontamentos ligados aos elementos do modelo.
 5. **Cronograma completo:** dependências, caminho crítico, ligação com contratos e com o modelo (4D/5D).
-6. **Produção:** backups, limites por organização, LGPD, monitoramento.
+6. **E-mails próprios** (antes de convidar gente de fora): convite enviado pelo CDE, confirmação de cadastro e recuperação de senha com a mesma identidade, saindo de um subdomínio (ex.: `cde.empresa.com.br`) por um serviço como o Resend. O e-mail padrão do Supabase envia só 2 mensagens por hora e só para a equipe do projeto. Falta definir o domínio e ter acesso ao DNS.
+7. **Central completa:** planos, cobrança, limite de usuários e de espaço por organização.
+8. **Produção:** backups, LGPD, monitoramento.
 
 ## 9. Como trabalhamos (Claude Code)
 

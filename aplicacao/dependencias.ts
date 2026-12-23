@@ -1,4 +1,5 @@
 import { ErroNaoAutenticado, ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
+import type { CentralRepositorio } from "@/dominio/central/repositorio";
 import type { Sessao } from "@/dominio/compartilhado/sessao";
 import type {
   ArmazenamentoArquivos,
@@ -17,6 +18,7 @@ import type { MembroRepositorio, ProjetoRepositorio } from "@/dominio/projeto/re
 /** Tudo de que os casos de uso precisam. Injetado de fora (infra/container.ts). */
 export type Deps = {
   sessao: Sessao;
+  central: CentralRepositorio;
   organizacoes: OrganizacaoRepositorio;
   papeis: PapelRepositorio;
   projetos: ProjetoRepositorio;
@@ -36,6 +38,14 @@ export async function exigirUsuario(sessao: Sessao): Promise<string> {
   return id;
 }
 
+/** Suspensa pela Central: ninguém entra, nem os administradores. */
+async function exigirAtiva(deps: Deps, organizacaoId: string): Promise<void> {
+  const organizacao = await deps.organizacoes.buscarPorId(organizacaoId);
+  if (organizacao?.suspensa) {
+    throw new ErroNaoEncontrado("O acesso a esta organização está suspenso.");
+  }
+}
+
 /**
  * Quem sou eu nesta organização. Quem não é membro recebe "não encontrado",
  * para não revelar que a organização existe.
@@ -45,7 +55,10 @@ export async function contextoNaOrganizacao(
   organizacaoId: string,
 ): Promise<{ usuarioId: string; membros: MembroOrganizacao[]; meuPapel: PapelOrganizacao }> {
   const usuarioId = await exigirUsuario(deps.sessao);
-  const membros = await deps.organizacoes.listarMembros(organizacaoId);
+  const [membros] = await Promise.all([
+    deps.organizacoes.listarMembros(organizacaoId),
+    exigirAtiva(deps, organizacaoId),
+  ]);
   const meuPapel = membros.find((m) => m.usuarioId === usuarioId)?.papel;
   if (!meuPapel) throw new ErroNaoEncontrado("Organização não encontrada.");
   return { usuarioId, membros, meuPapel };
@@ -63,5 +76,6 @@ export async function contextoNoProjeto(
   ]);
   const meuPapel = papelDe(membros, usuarioId);
   if (!projeto || !meuPapel) throw new ErroNaoEncontrado("Projeto não encontrado.");
+  await exigirAtiva(deps, projeto.organizacaoId);
   return { usuarioId, projeto, membros, meuPapel };
 }
