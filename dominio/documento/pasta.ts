@@ -12,6 +12,10 @@ export type Pasta = {
   nome: string;
 };
 
+/** Quem exclui pode não ver tudo o que está na pasta: a mensagem explica. */
+export const PASTA_COM_CONTEUDO =
+  "Só é possível excluir pastas vazias. Esta tem subpastas ou documentos, talvez Em progresso de outra equipe.";
+
 // Barras confundiriam o caminho; o resto é livre (acentos, espaços…)
 const CARACTERES_PROIBIDOS = /[\\/]/;
 

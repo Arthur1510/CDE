@@ -35,7 +35,7 @@ test("caminho completo: compartilhar, publicar e revisar", async ({ tela, page }
   const nome = unico("Fachada");
   await tela.entrarComo("carla");
   await tela.abrirDocumentos();
-  await tela.enviar(pdf(`${nome}.pdf`));
+  await tela.enviar(pdf(`${nome}.pdf`), "Fora de pastas");
   const lista = page.url();
 
   await test.step("outra equipe não vê o que está Em progresso", async () => {
@@ -72,18 +72,57 @@ test("caminho completo: compartilhar, publicar e revisar", async ({ tela, page }
     await page.reload();
     await page.getByRole("button", { name: "Nova revisão" }).click();
     const dialogo = tela.dialogo("Nova revisão");
+    await expect(dialogo.getByText("some para as outras equipes")).toBeVisible();
     await dialogo.locator('input[type="file"]').setInputFiles(pdf(`${nome}.pdf`, "segunda versao"));
     await dialogo.getByRole("button", { name: "Enviar", exact: true }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Estado: Em progresso" })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "R02" })).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: "R01" })).toBeVisible();
 
+    await expect(page.getByRole("button", { name: "Baixar: R02" })).toBeInViewport({ ratio: 1 });
     const baixando = page.waitForEvent("download");
     await page.getByRole("button", { name: "Baixar: R01" }).click();
     const arquivo = await baixando;
     expect(arquivo.suggestedFilename()).toBe(`${nome}.pdf`);
     expect(await readFile(await arquivo.path(), "utf8")).toContain("conteudo");
   });
+});
+
+test("antes de enviar: nada de sucesso falso, pasta obrigatória e nome repetido explicado", async ({ tela, page }) => {
+  const nome = unico("AUR_ARQ_PB_003_PLANTA_BAIXA_PAVIMENTO_TIPO").replace(" ", "_");
+  await tela.entrarComo("carla");
+  await tela.abrirDocumentos();
+  await page.getByRole("button", { name: "Enviar arquivo" }).click();
+  const dialogo = tela.dialogo("Enviar arquivo");
+  const enviar = dialogo.getByRole("button", { name: "Enviar", exact: true });
+  await dialogo.locator('input[type="file"]').setInputFiles(pdf(`${nome}.pdf`));
+  await expect(dialogo.getByText("Falta clicar em Enviar")).toBeVisible();
+  await expect(dialogo.getByText(/success/i)).toHaveCount(0);
+  await enviar.click();
+  await expect(dialogo.getByRole("alert").first()).toContainText("Escolha a pasta.");
+  await dialogo.getByLabel("Pasta").selectOption({ label: "Fora de pastas" });
+  await enviar.click();
+  await expect(tela.documento(nome)).toBeVisible();
+  if (test.info().project.name === "computador") {
+    // um nome comprido, sem espaços, não empurra as outras colunas para fora
+    await expect(page.getByRole("columnheader", { name: "Tamanho" })).toBeInViewport({ ratio: 1 });
+  }
+  await tela.conferir("nome-comprido");
+
+  await page.getByRole("button", { name: "Enviar arquivo" }).click();
+  await dialogo.locator('input[type="file"]').setInputFiles(pdf(`${nome}.pdf`));
+  await dialogo.getByLabel("Pasta").selectOption({ label: "Fora de pastas" });
+  await enviar.click();
+  await expect(dialogo.getByRole("alert").first()).toContainText("nova revisão");
+});
+
+test("tema escuro e página que não existe", async ({ tela, page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await tela.entrarComo("carla");
+  await tela.abrirDocumentos();
+  await tela.conferir("documentos-escuro");
+  await page.goto(`${page.url()}/nao-existe`);
+  await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
 });
 
 test("IFC: vai compactado e volta idêntico", async ({ tela, page }) => {
@@ -95,7 +134,7 @@ test("IFC: vai compactado e volta idêntico", async ({ tela, page }) => {
   page.on("request", (r) => {
     if (r.method() === "PUT") enviados = Number(r.headers()["content-length"] ?? r.postDataBuffer()?.length ?? 0);
   });
-  await tela.enviar({ name: `${nome}.ifc`, mimeType: "", buffer: Buffer.from(original) });
+  await tela.enviar({ name: `${nome}.ifc`, mimeType: "", buffer: Buffer.from(original) }, "Fora de pastas");
   expect(enviados).toBeLessThan(original.length / 3);
 
   await tela.abrirDocumento(nome);
@@ -139,7 +178,7 @@ test("pastas: criar, renomear, não excluir com documentos, excluir vazia", asyn
   };
   await criar(nome);
   await abrir(nome);
-  await expect(page.getByText("Nenhum documento aqui ainda.")).toBeVisible();
+  await expect(page.getByText("Nenhum documento para você ver aqui.")).toBeVisible();
   await tela.conferir("pasta-vazia");
 
   await page.getByRole("button", { name: "Renomear pasta" }).click();

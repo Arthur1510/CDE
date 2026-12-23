@@ -68,25 +68,7 @@ export function FichaDocumento({ projeto, documento, equipe, caminho, transicao,
     }
     return [
       { id: "numero", accessor: "numero", header: "Revisão", cellRenderer: (v: unknown) => rotuloRevisao(Number(v)) },
-      { id: "nomeArquivo", accessor: "nomeArquivo", header: "Arquivo" },
-      {
-        id: "enviadoPor",
-        accessor: "enviadoPor",
-        header: "Enviado por",
-        cellRenderer: (v: unknown) => nomeDeExibicao(v as Revisao["enviadoPor"]),
-      },
-      {
-        id: "enviadoEm",
-        accessor: "enviadoEm",
-        header: "Quando",
-        cellRenderer: (v: unknown) => formatarData(String(v)),
-      },
-      {
-        id: "tamanho",
-        accessor: "tamanho",
-        header: "Tamanho",
-        cellRenderer: (v: unknown) => formatarTamanho(Number(v)),
-      },
+      // antes das outras: no celular, Baixar precisa aparecer sem rolar a tabela
       {
         id: "acoes",
         accessor: "id",
@@ -108,6 +90,25 @@ export function FichaDocumento({ projeto, documento, equipe, caminho, transicao,
           return grupo;
         },
       },
+      { id: "nomeArquivo", accessor: "nomeArquivo", header: "Arquivo", className: "min-w-40 [overflow-wrap:anywhere]" },
+      {
+        id: "enviadoPor",
+        accessor: "enviadoPor",
+        header: "Enviado por",
+        cellRenderer: (v: unknown) => nomeDeExibicao(v as Revisao["enviadoPor"]),
+      },
+      {
+        id: "enviadoEm",
+        accessor: "enviadoEm",
+        header: "Quando",
+        cellRenderer: (v: unknown) => formatarData(String(v)),
+      },
+      {
+        id: "tamanho",
+        accessor: "tamanho",
+        header: "Tamanho",
+        cellRenderer: (v: unknown) => formatarTamanho(Number(v)),
+      },
     ];
   }, [documento.id]);
   // da mais nova para a mais antiga
@@ -127,7 +128,7 @@ export function FichaDocumento({ projeto, documento, equipe, caminho, transicao,
         <Link href={pasta ? `${base}?pasta=${pasta.id}` : base} className="text-sm text-muted-foreground hover:underline">
           ← {["Documentos", ...caminho.map((p) => p.nome)].join(" / ")}
         </Link>
-        <div className="mt-2 break-words">
+        <div className="mt-2 [overflow-wrap:anywhere]">
           <ModusWcTypography hierarchy="h1" size="2xl" weight="bold" label={documento.nome} />
         </div>
         <p className="text-sm text-muted-foreground">
@@ -135,7 +136,7 @@ export function FichaDocumento({ projeto, documento, equipe, caminho, transicao,
         </p>
       </div>
 
-      <div role="status" className={aviso ? "" : "hidden"}>
+      <div role="status" className={aviso ? "[overflow-wrap:anywhere]" : "hidden"}>
         <ModusWcAlert variant="success" alertTitle="Tudo certo" alertDescription={aviso ?? ""} />
       </div>
 
@@ -257,6 +258,7 @@ export function FichaDocumento({ projeto, documento, equipe, caminho, transicao,
           tipo: "revisao",
           documentoId: documento.id,
           extensao: extensao(revisaoAtual(documento).nomeArquivo),
+          visivelATodos: documento.estado !== "wip",
         }}
         aoConcluir={(nome) => setAviso(`${nome} foi enviado. O documento voltou para Em progresso.`)}
       />

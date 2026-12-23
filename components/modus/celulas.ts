@@ -43,7 +43,7 @@ export function celulaLink(texto: string, href: string, navegar: (href: string) 
   const el = document.createElement("a");
   el.href = href;
   el.textContent = texto;
-  el.className = "font-medium underline underline-offset-2";
+  el.className = "font-medium underline underline-offset-2 [overflow-wrap:anywhere]";
   el.addEventListener("click", (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();

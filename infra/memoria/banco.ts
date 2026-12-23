@@ -6,6 +6,7 @@
 // nova ganha os 3 papéis padrão), mas NÃO imita o RLS:
 // assim os testes provam que os casos de uso aplicam as regras sozinhos.
 
+import { PASTA_COM_CONTEUDO } from "@/dominio/documento/pasta";
 import type { Deps } from "@/aplicacao/dependencias";
 import { ErroConflito, ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
 import type { Pessoa } from "@/dominio/compartilhado/usuario";
@@ -336,7 +337,7 @@ export function criarBancoEmMemoria(usuarios: UsuarioEmMemoria[], idsDaCentral: 
       },
       async excluir(pastaId) {
         if (pastas.some((p) => p.paiId === pastaId) || documentos.some((d) => d.pastaId === pastaId)) {
-          throw new ErroConflito("Só é possível excluir pastas vazias.");
+          throw new ErroConflito(PASTA_COM_CONTEUDO);
         }
         remover(pastas, (p) => p.id === pastaId);
       },

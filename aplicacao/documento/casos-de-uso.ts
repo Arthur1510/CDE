@@ -23,7 +23,7 @@ import {
   type DadosRevisao,
   type Documento,
 } from "@/dominio/documento/documento";
-import { caminhoDaPasta, garantirNomeLivre, pastasEmOrdem, validarNomePasta } from "@/dominio/documento/pasta";
+import { caminhoDaPasta, garantirNomeLivre, PASTA_COM_CONTEUDO, pastasEmOrdem, validarNomePasta } from "@/dominio/documento/pasta";
 import { equipesDoUsuario } from "@/dominio/equipe/equipe";
 import { temPermissao } from "@/dominio/permissao/papel";
 import { contextoNoProjeto, type Deps } from "../dependencias";
@@ -208,7 +208,7 @@ export async function excluirPasta(deps: Deps, projetoId: string, pastaId: strin
   // no Supabase, quem barra nesse caso é a chave estrangeira
   const documentos = await deps.documentos.listar(projetoId);
   if (pastas.some((p) => p.paiId === pastaId) || documentos.some((d) => d.pastaId === pastaId)) {
-    throw new ErroConflito("Só é possível excluir pastas vazias.");
+    throw new ErroConflito(PASTA_COM_CONTEUDO);
   }
   await deps.pastas.excluir(pastaId);
 }

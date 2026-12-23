@@ -22,13 +22,16 @@ import { formatarTamanho } from "@/lib/formatar";
 
 type Opcao = { label: string; value: string };
 
+/** Valor da lista de pastas enquanto a pessoa ainda não escolheu. */
+export const ESCOLHER_PASTA = "escolher";
+
 type Props = {
   id: string;
   projetoId: string;
   /** Documento novo: a pessoa escolhe a pasta e a equipe. Revisão: já se sabe. */
   para:
     | { tipo: "documento"; pastas: Opcao[]; equipes: Opcao[]; pasta: string; aoMudarPasta: (id: string) => void }
-    | { tipo: "revisao"; documentoId: string; extensao: string };
+    | { tipo: "revisao"; documentoId: string; extensao: string; visivelATodos: boolean };
   aoConcluir: (nomeArquivo: string, pastaId: string) => void;
 };
 
@@ -37,6 +40,7 @@ type Andamento = { texto: string; fracao: number | null };
 export function DialogoEnvio({ id, projetoId, para, aoConcluir }: Props) {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [recusa, setRecusa] = useState<string | null>(null);
+  const [sobraram, setSobraram] = useState(false);
   const [equipe, setEquipe] = useState(para.tipo === "documento" ? (para.equipes[0]?.value ?? "") : "");
   const [andamento, setAndamento] = useState<Andamento | null>(null);
   const cancelamento = useRef<AbortController | null>(null);
@@ -53,9 +57,11 @@ export function DialogoEnvio({ id, projetoId, para, aoConcluir }: Props) {
     return () => window.removeEventListener("beforeunload", avisar);
   }, [enviando]);
 
-  function escolher(novo: File | undefined) {
+  function escolher(lista: FileList) {
+    const novo = lista[0];
     if (!novo) return;
     setArquivo(novo);
+    setSobraram(lista.length > 1);
     setRecusa(null);
     try {
       // avisa na hora, sem esperar o clique em Enviar
@@ -69,6 +75,7 @@ export function DialogoEnvio({ id, projetoId, para, aoConcluir }: Props) {
     cancelamento.current?.abort();
     setArquivo(null);
     setRecusa(null);
+    setSobraram(false);
     void zona.current?.reset();
   }
 
@@ -109,6 +116,7 @@ export function DialogoEnvio({ id, projetoId, para, aoConcluir }: Props) {
     if (!arquivo) return { erro: "Escolha um arquivo." };
     if (recusa) return { erro: recusa };
     const pastaId = para.tipo === "documento" ? lerCampo(`${id}-pasta`) : "";
+    if (pastaId === ESCOLHER_PASTA) return { erro: "Escolha a pasta." };
     const alvo: AlvoDoEnvio =
       para.tipo === "documento"
         ? { tipo: "documento", pastaId: pastaId || null, equipeId: lerCampo(`${id}-equipe`) }
@@ -147,16 +155,22 @@ export function DialogoEnvio({ id, projetoId, para, aoConcluir }: Props) {
           acceptFileTypes={para.tipo === "revisao" && para.extensao ? `.${para.extensao}` : undefined}
           instructions="Arraste o arquivo para cá ou clique para escolher"
           fileDraggedOverInstructions="Solte o arquivo aqui"
+          // sem isto, o Modus diz "Successfully uploaded" antes de qualquer envio
+          successMessage="Arquivo escolhido. Falta clicar em Enviar."
+          feedback={recusa ? { type: "error", message: recusa } : undefined}
           invalidFileTypeMessage={
             para.tipo === "revisao" ? `A revisão deve ser um arquivo .${para.extensao}` : "Tipo de arquivo não aceito"
           }
-          onFileSelect={(e) => escolher(e.detail[0])}
+          onFileSelect={(e) => escolher(e.detail)}
         />
-        <p className="text-sm break-words" data-testid="arquivo-escolhido">
+        <p className="text-sm [overflow-wrap:anywhere]" data-testid="arquivo-escolhido">
           {arquivo ? `${arquivo.name} · ${formatarTamanho(arquivo.size)}` : "Nenhum arquivo escolhido"}
         </p>
-        <p role="alert" className={recusa ? "text-sm text-[color:var(--modus-wc-color-error)]" : "hidden"}>
+        <p role="alert" className={recusa ? "sr-only" : "hidden"}>
           {recusa ?? ""}
+        </p>
+        <p role="status" className={sobraram ? "text-sm" : "hidden"}>
+          Envie um arquivo por vez: só o primeiro foi escolhido.
         </p>
         <p className="text-xs text-muted-foreground">
           Até 50 MB. IFC até 500 MB: ele é compactado antes do envio e volta ao original no download.
@@ -184,8 +198,10 @@ export function DialogoEnvio({ id, projetoId, para, aoConcluir }: Props) {
 
       <p className="text-sm">
         {para.tipo === "documento"
-          ? "O documento começa Em progresso: só a equipe escolhida o vê, até ser compartilhado."
-          : "O documento volta para Em progresso, e as revisões anteriores continuam guardadas."}
+          ? "O documento começa Em progresso: só a equipe escolhida e a coordenação o veem, até ser compartilhado."
+          : para.visivelATodos
+            ? "Atenção: o documento volta para Em progresso e some para as outras equipes, inclusive as revisões anteriores, até ser compartilhado de novo."
+            : "O documento continua Em progresso, e as revisões anteriores ficam guardadas."}
       </p>
 
       <div className={enviando ? "flex flex-col gap-1" : "hidden"}>

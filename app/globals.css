@@ -52,7 +52,8 @@ modus-wc-file-dropzone .dropzone-content {
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  overflow: hidden;
+  /* clip, e não hidden: com hidden, o foco num menu fechado ainda desloca a página */
+  overflow: clip;
 }
 
 .casca-topo {

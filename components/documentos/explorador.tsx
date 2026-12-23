@@ -39,7 +39,7 @@ import {
 import { caminhoDaPasta, pastasEmOrdem } from "@/dominio/documento/pasta";
 import { formatarData, formatarTamanho } from "@/lib/formatar";
 import { ArvorePastas } from "./arvore-pastas";
-import { DialogoEnvio } from "./dialogo-envio";
+import { DialogoEnvio, ESCOLHER_PASTA } from "./dialogo-envio";
 
 const ENVIO = "dialogo-envio";
 const NOVA_PASTA = "dialogo-nova-pasta";
@@ -78,13 +78,16 @@ export function ExploradorDocumentos({
   const montado = useMontado();
   const router = useRouter();
   const [aba, setAba] = useState(0);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // o aviso é da pasta em que a ação terminou: some quando a pessoa abre outra
+  const [ultimoAviso, setUltimoAviso] = useState<{ texto: string; pasta: string } | null>(null);
   const [pastaDoEnvio, setPastaDoEnvio] = useState("");
   const [paiDaNova, setPaiDaNova] = useState("");
   const [nomePasta, setNomePasta] = useState("");
 
   const base = `/projetos/${projeto.id}/documentos`;
   const aberta = caminho.at(-1) ?? null;
+  const idAberta = aberta?.id ?? "";
+  const aviso = ultimoAviso?.pasta === idAberta ? ultimoAviso.texto : null;
   const hrefDaPasta = (id: string | null) => (id ? `${base}?pasta=${id}` : base);
 
   const nomeCompleto = useCallback(
@@ -205,8 +208,9 @@ export function ExploradorDocumentos({
               size="sm"
               color="primary"
               onButtonClick={() => {
-                setPastaDoEnvio(aberta?.id ?? "");
-                setAviso(null);
+                // fora de uma pasta, a pessoa escolhe: o padrão não pode ser "fora de pastas"
+                setPastaDoEnvio(aberta?.id ?? (pastas.length ? ESCOLHER_PASTA : ""));
+                setUltimoAviso(null);
                 abrirDialogo(ENVIO);
               }}
             >
@@ -217,7 +221,7 @@ export function ExploradorDocumentos({
         </div>
       </div>
 
-      <div role="status" className={aviso ? "" : "hidden"}>
+      <div role="status" className={aviso ? "[overflow-wrap:anywhere]" : "hidden"}>
         <ModusWcAlert variant="success" alertTitle="Tudo certo" alertDescription={aviso ?? ""} />
       </div>
 
@@ -296,12 +300,10 @@ export function ExploradorDocumentos({
               </div>
               <div className={linhas.length ? "hidden" : "py-6 text-center text-sm"}>
                 <p className="font-medium">
-                  {estado ? `Nenhum documento ${ROTULO_ESTADO[estado].toLowerCase()} aqui.` : "Nenhum documento aqui ainda."}
+                  {estado ? `Nenhum documento ${ROTULO_ESTADO[estado].toLowerCase()} aqui.` : "Nenhum documento para você ver aqui."}
                 </p>
                 <p className="text-muted-foreground">
-                  {possoEnviar
-                    ? "Use Enviar arquivo, no topo da página."
-                    : "O que outra equipe tem Em progresso só aparece depois de compartilhado."}
+                  {`${possoEnviar ? "Use Enviar arquivo, no topo da página. " : ""}O que outra equipe tem Em progresso só aparece depois de compartilhado.`}
                 </p>
               </div>
               <div className={linhas.length ? "overflow-x-auto" : "hidden"}>
@@ -351,16 +353,17 @@ export function ExploradorDocumentos({
         projetoId={projeto.id}
         para={{
           tipo: "documento",
-          pastas: opcoesDePasta,
+          pastas: pastas.length ? [{ label: "Escolha a pasta", value: ESCOLHER_PASTA }, ...opcoesDePasta] : opcoesDePasta,
           equipes: minhasEquipes.map((e) => ({ label: `${e.codigo} · ${e.nome}`, value: e.id })),
           pasta: pastaDoEnvio,
           aoMudarPasta: setPastaDoEnvio,
         }}
         aoConcluir={(nome, pastaId) => {
-          setAviso(`${nome} foi enviado para ${nomeCompleto(pastaId || null)} e está Em progresso.`);
+          const onde = pastaId ? `para ${nomeCompleto(pastaId)}` : "sem pasta";
+          setUltimoAviso({ texto: `${nome} foi enviado ${onde} e está Em progresso.`, pasta: pastaId });
           setAba(0);
           // mostra a pasta em que o arquivo entrou, se não for a que está aberta
-          if (pastaId !== (aberta?.id ?? "")) router.push(hrefDaPasta(pastaId || null));
+          if (pastaId !== idAberta) router.push(hrefDaPasta(pastaId || null));
         }}
       />
 
@@ -372,7 +375,7 @@ export function ExploradorDocumentos({
           const nome = lerCampo("nova-pasta-nome");
           const pai = lerCampo("nova-pasta-dentro");
           const resultado = await criarPastaAction(projeto.id, pai || null, nome);
-          if (!resultado.erro) setAviso(`A pasta ${nome.trim()} foi criada.`);
+          if (!resultado.erro) setUltimoAviso({ texto: `A pasta ${nome.trim()} foi criada.`, pasta: idAberta });
           return resultado;
         }}
       >

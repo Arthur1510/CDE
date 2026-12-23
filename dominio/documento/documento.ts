@@ -22,7 +22,7 @@ export const ROTULO_ESTADO: Record<EstadoDocumento, string> = {
 
 /** O que cada estado significa para quem usa o CDE. */
 export const EXPLICACAO_ESTADO: Record<EstadoDocumento, string> = {
-  wip: "Em progresso: a equipe ainda está trabalhando. As outras equipes não veem.",
+  wip: "Em progresso: a equipe ainda está trabalhando. As outras equipes não veem, só a coordenação.",
   compartilhado: "Compartilhado: todos do projeto veem, para coordenar. Ainda não é para usar na obra.",
   publicado: "Publicado: aprovado para uso em contratação e obra.",
 };
