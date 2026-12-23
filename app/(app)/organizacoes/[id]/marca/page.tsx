@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { obterMarca } from "@/aplicacao/organizacao/marca";
 import { ErroNaoEncontrado } from "@/dominio/compartilhado/erros";
-import { NOME_PADRAO, TAMANHO_MAXIMO_LOGO } from "@/dominio/organizacao/marca";
+import { TAMANHO_MAXIMO_LOGO } from "@/dominio/organizacao/marca";
+import { MARCA_PADRAO } from "@/config/marca";
 import { deps } from "@/infra/container";
 import { FormAcao } from "@/components/form-acao";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ async function MarcaDaOrganizacao({ params }: Props) {
         </Link>
         <h1 className="text-2xl font-bold mt-3">Marca</h1>
         <p className="text-sm text-muted-foreground">
-          Nome, cor e logo que a organização usará no CDE. Campos vazios = padrão ({NOME_PADRAO}).
+          Nome, cor e logo que a organização usará no CDE. Campos vazios = padrão ({MARCA_PADRAO.nome}).
         </p>
       </div>
 
@@ -62,7 +63,7 @@ async function MarcaDaOrganizacao({ params }: Props) {
           )}
         </div>
         <div>
-          Nome: <strong>{marca.nome ?? `${NOME_PADRAO} (padrão)`}</strong>
+          Nome: <strong>{marca.nome ?? `${MARCA_PADRAO.nome} (padrão)`}</strong>
         </div>
         <div className="flex items-center gap-2">
           Cor:
@@ -88,7 +89,7 @@ async function MarcaDaOrganizacao({ params }: Props) {
             >
               <div className="grid gap-1.5 flex-1 min-w-48">
                 <Label htmlFor="nome">Nome exibido (até 40 caracteres)</Label>
-                <Input id="nome" name="nome" defaultValue={marca.nome ?? ""} placeholder={NOME_PADRAO} />
+                <Input id="nome" name="nome" defaultValue={marca.nome ?? ""} placeholder={MARCA_PADRAO.nome} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="corPrimaria">Cor principal</Label>
@@ -96,7 +97,7 @@ async function MarcaDaOrganizacao({ params }: Props) {
                   id="corPrimaria"
                   name="corPrimaria"
                   type="color"
-                  defaultValue={marca.corPrimaria ?? "#0063a3"}
+                  defaultValue={marca.corPrimaria ?? MARCA_PADRAO.cores.primaria}
                   className="w-20 p-1"
                 />
               </div>

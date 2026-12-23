@@ -14,16 +14,21 @@ export type Marca = {
 
 export const MARCA_VAZIA: Marca = { nome: null, corPrimaria: null, logo: null };
 
-export const NOME_PADRAO = "CDE";
+/**
+ * O padrão da instalação (o que vale quando a organização não personalizou).
+ * Vem de fora do domínio (config/marca.ts): o domínio não conhece a empresa.
+ */
+export type PadraoMarca = { nome: string; corPrimaria: string; logoUrl: string };
 
 /** O que a tela usa: a marca já resolvida, com os padrões aplicados. */
 export type MarcaExibida = {
   nome: string;
-  corPrimaria: string | null;
+  corPrimaria: string;
   /** Cor do texto sobre a cor principal (preto ou branco, o que contrastar mais). */
-  corTextoPrimaria: string | null;
-  /** URL do logo (ou null para mostrar só o nome). */
-  logoUrl: string | null;
+  corTextoPrimaria: string;
+  logoUrl: string;
+  /** true quando a organização definiu algo (nome, cor ou logo) próprio. */
+  personalizada: boolean;
 };
 
 const FORMATO_COR = /^#[0-9a-f]{6}$/;
@@ -80,11 +85,14 @@ export function corDeTextoSobre(hex: string): "#000000" | "#ffffff" {
   return contrastePreto >= contrasteBranco ? "#000000" : "#ffffff";
 }
 
-export function exibirMarca(marca: Marca, logoUrl: string | null): MarcaExibida {
+/** A marca da organização sobre o padrão da instalação: o que ela não definiu vem do padrão. */
+export function exibirMarca(marca: Marca, logoUrl: string | null, padrao: PadraoMarca): MarcaExibida {
+  const corPrimaria = marca.corPrimaria ?? padrao.corPrimaria;
   return {
-    nome: marca.nome ?? NOME_PADRAO,
-    corPrimaria: marca.corPrimaria,
-    corTextoPrimaria: marca.corPrimaria ? corDeTextoSobre(marca.corPrimaria) : null,
-    logoUrl: marca.logo ? logoUrl : null,
+    nome: marca.nome ?? padrao.nome,
+    corPrimaria,
+    corTextoPrimaria: corDeTextoSobre(corPrimaria),
+    logoUrl: marca.logo && logoUrl ? logoUrl : padrao.logoUrl,
+    personalizada: Boolean(marca.nome || marca.corPrimaria || marca.logo),
   };
 }

@@ -28,6 +28,7 @@ Um Ambiente Comum de Dados (CDE) web para gerir a informação de projetos de co
 | **Interface: Trimble Modus 2 em todo o app**, a partir dos templates oficiais, **sem a logo da Trimble** (logo e nome próprios, login incluído) | O usuário gostou dos templates. Os componentes têm licença MIT. A marca Trimble é registrada e não deve aparecer. Um app só, sem telas paralelas em outra biblioteca. |
 | Kit Modus para Claude Code instalado em `.claude/` (skills, regras, subagente, hooks) e MCP `modus-docs` | O Claude consulta a API exata de cada componente e segue os padrões do Modus. |
 | `plataforma_apontamentos` **continua rodando** em paralelo por um tempo | Orçamento, contratos e medições já funcionam lá. Migram para o CDE depois do MVP. |
+| **Identidade visual padrão: WCC Participações**, num único arquivo (`config/marca.ts` + `public/marca/`) | Trocar de marca é editar um arquivo e substituir as logos. Cada organização ainda pode sobrepor nome, cor e logo pela tela "Marca". |
 | Código, telas e commits em português | Projeto de estudo e público brasileiro. |
 
 ## 3. Módulos e como se integram
@@ -135,7 +136,6 @@ Regra de ouro: **uma funcionalidade por vez**. Ideias que surgirem no meio vão 
 
 | # | Pergunta | Quando decidir |
 |---|---|---|
-| A1 | Cor: azul padrão do Modus e só a logo própria, ou cor por organização? | Dia 1 |
 | A2 | Publicação: Vercel + Supabase na nuvem? Qual plano do Supabase (limite de arquivo)? | Dias 2–3 |
 | A3 | Seguir à risca os códigos de status e revisão do Anexo do Reino Unido ou uma versão simplificada? | Depois do MVP |
 | A4 | Migração dos dados do `plataforma_apontamentos` para o CDE: quando e como? | Depois do MVP |

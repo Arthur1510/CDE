@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
+import { MARCA_PADRAO, tituloDoApp } from "@/config/marca";
+import { fonteTexto, fonteTitulos } from "./fontes";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -9,15 +10,10 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "CDE",
-  description: "Ambiente comum de dados: documentos, versões e apontamentos",
+  title: tituloDoApp(),
+  description: `Ambiente comum de dados da ${MARCA_PADRAO.nome}: documentos, revisões e apontamentos`,
+  icons: { icon: MARCA_PADRAO.logos.icone, apple: MARCA_PADRAO.logos.icone },
 };
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  display: "swap",
-  subsets: ["latin"],
-});
 
 export default function RootLayout({
   children,
@@ -26,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" suppressHydrationWarning>
-      <body className={`${geistSans.className} antialiased`}>
+      <body className={`${fonteTexto.variable} ${fonteTitulos.variable} ${fonteTexto.className} antialiased`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

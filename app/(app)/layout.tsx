@@ -1,4 +1,6 @@
+import { MARCA_PADRAO } from "@/config/marca";
 import { AuthButton } from "@/components/auth-button";
+import { LogoMarca } from "@/components/logo-marca";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { UsuarioMock } from "@/components/usuario-mock";
 import { modoMock } from "@/infra/memoria/config";
@@ -13,8 +15,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="border-b">
         <nav className="mx-auto max-w-5xl flex items-center justify-between h-14 px-5 text-sm">
           <div className="flex items-center gap-6">
-            <Link href="/organizacoes" className="font-bold text-base">
-              CDE
+            <Link href="/organizacoes" className="flex items-center gap-2 font-bold text-base">
+              <LogoMarca altura={24} />
+              <span className="border-l pl-2">{MARCA_PADRAO.produto}</span>
             </Link>
             <Link href="/organizacoes" className="text-muted-foreground hover:text-foreground">
               Organizações
