@@ -126,8 +126,9 @@ Os templates ficam em <https://modus.trimble.com/templates>. Cada um traz o cód
 3. **ISO 19650 completa:** nomenclatura configurável, metadados, códigos de status e de revisão, fluxo verificar → revisar → aprovar com rejeição, trilha de auditoria, transmittals.
 4. **Validação BIM:** regras IDS e conflitos que geram apontamentos ligados aos elementos do modelo.
 5. **Cronograma completo:** dependências, caminho crítico, ligação com contratos e com o modelo (4D/5D).
-6. **Central completa:** envio automático dos convites, planos, cobrança, limite de usuários e de espaço por organização.
-7. **Produção:** backups, LGPD, monitoramento.
+6. **E-mails próprios** (antes de convidar gente de fora): convite enviado pelo CDE, confirmação de cadastro e recuperação de senha com a mesma identidade, saindo de um subdomínio (ex.: `cde.empresa.com.br`) por um serviço como o Resend. O e-mail padrão do Supabase envia só 2 mensagens por hora e só para a equipe do projeto. Falta definir o domínio e ter acesso ao DNS.
+7. **Central completa:** planos, cobrança, limite de usuários e de espaço por organização.
+8. **Produção:** backups, LGPD, monitoramento.
 
 ## 9. Como trabalhamos (Claude Code)
 
